@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket Office × Evently — clickable prototype</title>
+<meta name="description" content="Click through the Evently event-app design wearing Ticket Office's real events: splash, sign-in, verification, favourites, explore, detail, payment, e-ticket, my tickets, profile.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green:#01CA48; --mint:#C0F2D2; --grey:#9A9A9A; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#000; color:#fff; font-family:"Plus Jakarta Sans", system-ui, sans-serif; overflow-x:hidden; }
+  body::before { content:""; position:fixed; inset:0; background:radial-gradient(900px 520px at 50% -80px, rgba(1,202,72,.13), rgba(1,202,72,0) 60%); pointer-events:none; }
+  .wrap { max-width:760px; margin:0 auto; padding:40px 16px 56px; position:relative; text-align:center; }
+  .kick { color:var(--green); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:12px; }
+  h1 { font-size:clamp(26px,4.4vw,38px); margin:9px 0 6px; letter-spacing:-.02em; }
+  .sub { color:var(--grey); font-size:14.5px; line-height:1.6; max-width:560px; margin:0 auto; }
+  .sub a { color:var(--green); text-decoration:none; }
+  .journey { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:20px auto 22px; max-width:640px; }
+  .journey span { font-size:11.5px; font-weight:700; color:#6f6f6f; border:1px solid #222; border-radius:999px; padding:6px 11px; transition:all .25s; }
+  .journey span.on { color:#04150a; background:var(--green); border-color:var(--green); }
+  .phone { width:342px; max-width:94vw; margin:0 auto; background:#0B0B0B; border:1px solid #262626; border-radius:46px; padding:12px; box-shadow:0 50px 100px rgba(0,0,0,.85), 0 0 90px rgba(1,202,72,.07); text-align:left; }
+  .island { width:92px; height:23px; background:#000; border-radius:999px; margin:2px auto 8px; position:relative; z-index:5; }
+  .viewport { position:relative; height:692px; border-radius:34px; overflow:hidden; background:#0B0B0B; }
+  .screen { position:absolute; inset:0; overflow-y:auto; padding:14px 16px 22px; opacity:0; pointer-events:none; transform:translateX(14px); transition:opacity .28s ease, transform .28s ease; scrollbar-width:none; }
+  .screen::-webkit-scrollbar { display:none; }
+  .screen.on { opacity:1; pointer-events:auto; transform:none; }
+  .screen.green { background:var(--green); }
+  .screen.white { background:#fff; color:#0A0A0A; }
+  [data-go] { cursor:pointer; }
+  button { font:inherit; }
+  button:active, [data-go]:active { transform:scale(.985); }
+  .p-head { display:flex; align-items:center; justify-content:space-between; margin:2px 0 14px; }
+  .p-title { font-size:18.5px; font-weight:800; text-align:center; flex:1; }
+  .icon-btn { width:33px; height:33px; border-radius:10px; background:rgba(255,255,255,.08); display:flex; align-items:center; justify-content:center; color:#fff; flex:none; border:none; cursor:pointer; }
+  .screen.green .icon-btn { background:rgba(0,0,0,.14); }
+  .avatar-sm { width:33px; height:33px; border-radius:50%; background:var(--green); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; border:none; cursor:pointer; font-size:14px; }
+  h3.sec { font-size:16px; font-weight:800; margin:19px 2px 10px; }
+  /* splash */
+  .splash { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; }
+  .glogo { display:grid; grid-template-columns:repeat(3,14px); gap:5px; }
+  .glogo i { width:14px; height:14px; border-radius:4px; background:var(--green); }
+  .glogo i.m { background:var(--mint); } .glogo i.d { background:#2c5c3d; }
+  .splash .wm { font-weight:800; letter-spacing:.22em; font-size:15px; }
+  .splash .load { color:var(--grey); font-size:13.5px; margin-top:26px; }
+  .loadbar { width:170px; height:3px; border-radius:99px; background:#262626; position:relative; margin:12px auto 0; }
+  .loadbar i { position:absolute; left:0; top:0; bottom:0; width:38%; background:var(--green); border-radius:99px; }
+  .loadbar b { position:absolute; top:-3.5px; left:38%; width:10px; height:10px; border-radius:50%; background:var(--green); }
+  .tap-hint { color:#5c5c5c; font-size:12px; margin-top:30px; animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.45; } }
+  /* sign-in */
+  .brand-c { text-align:center; font-weight:800; letter-spacing:.22em; font-size:14px; margin:14px 0 30px; }
+  .welcome { font-size:24px; font-weight:800; line-height:1.25; }
+  .welcome em { font-style:normal; color:var(--green); }
+  .wsub { color:var(--grey); font-size:13.5px; margin:7px 0 22px; }
+  .flab { font-size:12.5px; font-weight:700; color:#D8D8D8; margin:13px 0 7px; }
+  .field { background:#191919; border:1px solid #262626; border-radius:12px; padding:13px 14px; color:#777; font-size:13.5px; }
+  .forgot { text-align:right; color:var(--green); font-size:12.5px; font-weight:700; margin:10px 0 16px; }
+  .btn-g { display:block; width:100%; background:var(--green); color:#fff; border:none; font-weight:800; font-size:15px; padding:14px; border-radius:12px; cursor:pointer; }
+  .btn-o { display:block; width:100%; background:transparent; color:#fff; border:1.5px solid #3a3a3a; font-weight:700; font-size:14px; padding:13px; border-radius:12px; margin-top:11px; cursor:pointer; }
+  .btn-o .g { font-weight:800; margin-right:8px; }
+  .acct { text-align:center; color:var(--grey); font-size:13px; margin-top:20px; }
+  .acct b { color:var(--green); }
+  /* verification */
+  .vtitle { text-align:center; font-size:20px; font-weight:800; margin-top:30px; }
+  .vsub { text-align:center; color:var(--grey); font-size:13px; margin:8px 0 24px; }
+  .vrow { display:flex; gap:8px; justify-content:center; }
+  .vbox { width:44px; height:52px; border-radius:11px; background:#191919; border:1.5px solid #2b2b2b; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:800; }
+  .vbox.on { border-color:var(--green); }
+  .vbox.on::after { content:""; width:2px; height:22px; background:var(--green); margin-left:3px; animation:blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .resend { text-align:center; color:var(--grey); font-size:13px; margin:20px 0 18px; }
+  .resend b { color:var(--green); }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:6px 10px; margin-top:24px; }
+  .keys div { text-align:center; padding:8px 0; border-radius:9px; background:rgba(255,255,255,.03); }
+  .keys b { display:block; font-size:17px; }
+  .keys span { font-size:8.5px; letter-spacing:.18em; color:var(--grey); }
+  /* picker */
+  .pick2 { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  .ptile { border-radius:16px; overflow:hidden; background:#101010; border:2px solid transparent; position:relative; cursor:pointer; }
+  .ptile.sel { border-color:var(--green); }
+  .ptile .tick { display:none; }
+  .ptile.sel .tick { display:flex; }
+  .ptile .media { position:relative; height:118px; background:#181818; overflow:hidden; }
+  .ptile .amb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(14px) saturate(1.4); transform:scale(1.3); opacity:.85; }
+  .ptile .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .ptile .tile-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-weight:800; font-size:14px; line-height:1.2; }
+  .ptile .nm { padding:9px 11px; font-weight:800; font-size:13.5px; background:#101010; }
+  .tick { position:absolute; top:8px; right:8px; width:22px; height:22px; border-radius:50%; background:var(--green); color:#fff; align-items:center; justify-content:center; font-size:12px; font-weight:800; z-index:2; }
+  /* explore */
+  .cats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cat { background:#fff; color:#0A0A0A; border-radius:13px; padding:8px; display:flex; align-items:center; gap:9px; font-size:12.5px; font-weight:700; }
+  .cat .th { width:33px; height:33px; border-radius:8px; object-fit:contain; flex:none; background:#EDEDED; }
+  .cat .thtxt { width:33px; height:33px; border-radius:8px; flex:none; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; color:#fff; }
+  .rail { display:flex; gap:12px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
+  .rail::-webkit-scrollbar { display:none; }
+  .tcard { width:140px; flex:none; background:#101010; border-radius:16px; overflow:hidden; }
+  .tcard .media { position:relative; height:148px; background:#181818; overflow:hidden; }
+  .tcard .amb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(16px) saturate(1.4); transform:scale(1.3); opacity:.85; }
+  .tcard .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .tcard .tile-txt { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; padding:10px; }
+  .tcard .tile-txt b { font-size:15px; line-height:1.15; }
+  .tcard .tile-txt span { font-size:10.5px; color:rgba(255,255,255,.75); }
+  .tcard .info { padding:10px 12px 12px; }
+  .price { font-size:16.5px; font-weight:800; }
+  .categ { color:var(--grey); font-size:11.5px; margin-top:1px; }
+  .ename { font-size:14px; font-weight:800; line-height:1.25; margin-top:2px; min-height:35px; }
+  .wcard { background:#101010; border-radius:14px; overflow:hidden; display:flex; }
+  .wcard .media { position:relative; width:112px; height:100px; flex:none; background:#181818; overflow:hidden; }
+  .wcard .amb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(14px) saturate(1.4); transform:scale(1.3); opacity:.85; }
+  .wcard .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .wcard .info { padding:11px 12px; }
+  /* detail */
+  .hero2 { position:relative; height:252px; background:#000; border-radius:18px 18px 0 0; margin:-14px -16px 0; }
+  .hero2 .fly { position:absolute; inset:0 0 26px 0; width:100%; height:calc(100% - 26px); object-fit:contain; }
+  .hero2 .back { position:absolute; top:12px; left:12px; width:33px; height:33px; border-radius:10px; background:rgba(255,255,255,.92); display:flex; align-items:center; justify-content:center; z-index:2; border:none; cursor:pointer; }
+  .sheet { background:#fff; color:#0A0A0A; border-radius:24px; margin-top:-24px; position:relative; padding:10px 18px 18px; }
+  .handle { width:44px; height:5px; border-radius:99px; background:#0A0A0A; margin:2px auto 13px; }
+  .cat-line { color:#8a8a8a; font-size:12.5px; }
+  .d-title { font-size:22px; font-weight:800; line-height:1.2; margin:3px 0 8px; }
+  .d-price { display:flex; justify-content:space-between; align-items:baseline; }
+  .d-price .p { font-size:18.5px; font-weight:800; } .d-price .p small { color:#8a8a8a; font-size:12.5px; font-weight:500; }
+  .d-price .b { color:#8a8a8a; font-size:12px; }
+  .rule { border:none; border-top:1px solid #E7E7E7; margin:13px 0; }
+  .sub-ev { font-weight:800; font-size:15px; margin-bottom:9px; }
+  .row { display:flex; gap:10px; align-items:flex-start; margin:8px 0; font-size:13px; }
+  .row svg { flex:none; margin-top:1px; }
+  .row .dir { margin-left:auto; color:var(--green); font-weight:800; white-space:nowrap; }
+  .row .addr { color:#4c4c4c; }
+  .body-copy { color:#6d6d6d; font-size:13px; line-height:1.65; }
+  .buy { display:block; width:100%; margin-top:15px; background:var(--green); color:#fff; border:none; font-weight:800; font-size:15.5px; padding:14px; border-radius:12px; cursor:pointer; }
+  /* payment */
+  .dim { opacity:.38; }
+  .paysheet { background:#1C1C1C; border-radius:22px; padding:18px; margin-top:14px; }
+  .paysheet h4 { margin:0 0 13px; font-size:16.5px; font-weight:800; }
+  .payrow { display:flex; align-items:center; gap:11px; background:#242424; border-radius:13px; padding:12px 13px; margin-bottom:9px; cursor:pointer; border:1.5px solid transparent; }
+  .payrow.sel { border-color:var(--green); }
+  .payrow .pi { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-weight:800; flex:none; }
+  .payrow .pn { font-weight:700; font-size:14px; }
+  .payrow .pm { color:var(--grey); font-size:12px; }
+  .payrow .tickc { margin-left:auto; color:var(--green); font-weight:800; visibility:hidden; }
+  .payrow.sel .tickc { visibility:visible; }
+  .payline { display:flex; justify-content:space-between; color:var(--grey); font-size:13px; margin:13px 2px 5px; }
+  .paytotal { display:flex; justify-content:space-between; font-size:14px; margin:0 2px 14px; }
+  .paytotal b { font-size:16.5px; }
+  .swipe { position:relative; display:block; width:100%; background:var(--green); color:#fff; border:none; font-weight:800; font-size:15px; padding:14px; border-radius:12px; cursor:pointer; text-align:center; }
+  .swipe .hdl { position:absolute; right:6px; top:6px; bottom:6px; width:40px; background:#fff; color:var(--green); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:17px; }
+  /* ticket */
+  .ticket { background:#fff; color:#0A0A0A; border-radius:21px; padding:19px 19px 15px; margin-top:6px; }
+  .ticket h4 { margin:0 0 13px; font-size:18px; font-weight:800; line-height:1.25; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:11px 13px; }
+  .cell .lab { font-size:10.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
+  .cell .val { color:#4c4c4c; font-size:13px; margin-top:2px; }
+  .cell.full { grid-column:1 / -1; }
+  .perf { position:relative; border-top:2px dashed #C9C9C9; margin:15px -19px 13px; }
+  .perf::before, .perf::after { content:""; position:absolute; top:-11px; width:22px; height:22px; border-radius:50%; background:var(--green); }
+  .perf::before { left:-30px; } .perf::after { right:-30px; }
+  .barcode { height:54px; border-radius:4px; background:repeating-linear-gradient(90deg,#0A0A0A 0 2px,transparent 2px 5px,#0A0A0A 5px 9px,transparent 9px 11px,#0A0A0A 11px 12px,transparent 12px 16px,#0A0A0A 16px 19px,transparent 19px 21px,#0A0A0A 21px 22px,transparent 22px 27px,#0A0A0A 27px 30px,transparent 30px 32px); }
+  .code { text-align:center; font-weight:800; letter-spacing:.28em; margin-top:8px; font-size:13.5px; }
+  .user-row { margin-top:15px; background:#191919; border-radius:14px; padding:11px 13px; display:flex; align-items:center; gap:11px; cursor:pointer; }
+  .user-row .av { width:37px; height:37px; border-radius:11px; background:var(--green); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; }
+  .user-row .nm { font-weight:700; font-size:13.5px; color:#fff; }
+  .user-row .ref { color:rgba(255,255,255,.55); font-size:11.5px; }
+  .user-row .ch { margin-left:auto; color:rgba(255,255,255,.7); }
+  .home-btn { display:block; width:100%; margin-top:11px; background:transparent; color:#fff; border:1.6px solid rgba(255,255,255,.65); font-weight:800; font-size:14.5px; padding:12px; border-radius:12px; cursor:pointer; }
+  /* my tickets */
+  .trow { display:flex; gap:12px; padding:13px 2px; border-bottom:1px solid #EFEFEF; }
+  .trow .th { width:62px; height:62px; border-radius:11px; flex:none; position:relative; overflow:hidden; background:#F1F1F1; }
+  .trow .th .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  .trow .th .tile-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:10.5px; text-align:center; padding:4px; color:#fff; }
+  .trow .meta { font-size:11px; color:#8a8a8a; }
+  .trow .tt { font-weight:800; font-size:14.5px; line-height:1.25; margin:2px 0; }
+  .trow .when { font-size:12px; color:#8a8a8a; }
+  .trow .acts { display:flex; gap:8px; margin-top:9px; }
+  .trow .acts span, .trow .acts button { font-size:12px; font-weight:800; border-radius:9px; padding:7px 12px; }
+  .acts .dir2 { border:1.5px solid #0A0A0A; color:#0A0A0A; background:#fff; }
+  .acts .show { background:var(--green); color:#fff; border:none; cursor:pointer; }
+  .acts .exp { border:1.5px solid #D8CFC8; color:#B05635; background:#fff; }
+  /* profile */
+  .banner { position:relative; height:92px; border-radius:16px; overflow:hidden; background:linear-gradient(130deg,#0B3520 0%,#01CA48 135%); }
+  .banner::after { content:"TICKET OFFICE"; position:absolute; right:14px; bottom:10px; font-size:10px; font-weight:800; letter-spacing:.22em; color:rgba(255,255,255,.55); }
+  .avatar { width:64px; height:64px; border-radius:17px; background:var(--green); color:#fff; font-size:24px; font-weight:800; display:flex; align-items:center; justify-content:center; margin:-30px 0 0 14px; position:relative; border:3px solid #0B0B0B; }
+  .pname { font-size:19px; font-weight:800; margin:9px 0 0 14px; }
+  .pjoin { color:var(--grey); font-size:12px; margin:2px 0 0 14px; }
+  .pstats { display:flex; margin:20px 4px 0; text-align:center; }
+  .pstats div { flex:1; }
+  .pstats b { display:block; font-size:17px; }
+  .pstats span { color:var(--grey); font-size:11.5px; }
+  .foot { margin-top:22px; color:#5c5c5c; font-size:12.5px; line-height:1.8; }
+  .foot a { color:var(--grey); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick">Clickable prototype · Evently × Ticket Office</div>
+  <h1>Tap through it</h1>
+  <p class="sub">The Evently design as a working phone. Start at the splash and tap your way through: sign in, verify, pick your favourites, open the event, buy, and land on the green ticket. The gallery version is <a href="./">here</a>.</p>
+  <div class="journey" id="journey">
+    <span data-j="splash">01 Splash</span><span data-j="signin">02 Sign in</span><span data-j="verify">03 Verify</span><span data-j="pick">04 Favourites</span><span data-j="explore">05 Explore</span><span data-j="detail">06 Detail</span><span data-j="pay">07 Payment</span><span data-j="ticket">08 E-Ticket</span><span data-j="tickets">09 My Tickets</span><span data-j="profile">10 Profile</span>
+  </div>
+
+  <div class="phone"><div class="island"></div><div class="viewport">
+
+    <section class="screen on" id="s-splash" data-go="signin"><div class="splash">
+      <div class="glogo"><i></i><i class="m"></i><i></i><i class="m"></i><i></i><i class="d"></i><i></i><i class="d"></i><i class="m"></i></div>
+      <div class="wm">TICKET OFFICE</div>
+      <div><div class="load">Selecting best events for you</div><div class="loadbar"><i></i><b></b></div></div>
+      <div class="tap-hint">Tap to enter</div>
+    </div></section>
+
+    <section class="screen" id="s-signin">
+      <div class="brand-c">TICKET OFFICE</div>
+      <div class="welcome">Welcome to<br><em>Ticket Office</em></div>
+      <p class="wsub">All your needs for event experience.</p>
+      <div class="flab">Email or phone number</div><div class="field">Your email or phone number</div>
+      <div class="flab">Password</div><div class="field">Your password</div>
+      <div class="forgot">Forgot Password?</div>
+      <button class="btn-g" type="button" data-go="verify">Sign In</button>
+      <button class="btn-o" type="button" data-go="verify"><span class="g">G</span>Sign In with Google</button>
+      <p class="acct">Don't have account? <b data-go="verify">Register</b></p>
+    </section>
+
+    <section class="screen" id="s-verify">
+      <div class="vtitle">Enter 6 digit verification</div>
+      <p class="vsub">Code is sent to tay*******@gmail.com</p>
+      <div class="vrow"><span class="vbox">1</span><span class="vbox">4</span><span class="vbox">2</span><span class="vbox">6</span><span class="vbox on"></span><span class="vbox"></span></div>
+      <p class="resend">Didn't receive code? <b>Resend Code</b></p>
+      <button class="btn-g" type="button" data-go="pick">Verify Code</button>
+      <div class="keys"><div><b>1</b><span>&nbsp;</span></div><div><b>2</b><span>ABC</span></div><div><b>3</b><span>DEF</span></div><div><b>4</b><span>GHI</span></div><div><b>5</b><span>JKL</span></div><div><b>6</b><span>MNO</span></div><div><b>7</b><span>PQRS</span></div><div><b>8</b><span>TUV</span></div><div><b>9</b><span>WXYZ</span></div><div></div><div><b>0</b><span>&nbsp;</span></div><div><b>⌫</b><span>&nbsp;</span></div></div>
+    </section>
+
+    <section class="screen" id="s-pick">
+      <div class="p-head"><button class="icon-btn" type="button" data-go="verify"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="p-title">Your Favourites</div><span style="width:33px"></span></div>
+      <div class="pick2">
+        <div class="ptile sel"><span class="tick">✓</span><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt=""></div><div class="nm">Concerts</div></div>
+        <div class="ptile"><span class="tick">✓</span><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#7A2E12,#C65A1E)">Bar-B-Que</div></div><div class="nm">Food &amp; BBQ</div></div>
+        <div class="ptile"><span class="tick">✓</span><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#4A1030,#A4133C)">Untamed</div></div><div class="nm">Jouvert</div></div>
+        <div class="ptile"><span class="tick">✓</span><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt=""></div><div class="nm">Fundraisers</div></div>
+      </div>
+      <button class="btn-g" type="button" style="margin-top:16px" data-go="explore">Continue</button>
+    </section>
+
+    <section class="screen" id="s-explore">
+      <div class="p-head"><button class="avatar-sm" type="button" data-go="profile">T</button><div class="p-title">Explore</div>
+        <button class="icon-btn" type="button" data-go="tickets" aria-label="My tickets"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#01CA48" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5V8z"/><path d="M13 6v2M13 11v2M13 16v2" stroke-dasharray="1.5 3"/></svg></button></div>
+      <div class="cats">
+        <div class="cat"><img class="th ev-flyer" data-ev="Rhythm & Reggae" alt=""><span>Concert</span></div>
+        <div class="cat"><span class="thtxt" style="background:#FF6B2C">B</span><span>Food &amp; BBQ</span></div>
+        <div class="cat"><span class="thtxt" style="background:#B45FD9">J</span><span>Jouvert</span></div>
+        <div class="cat"><img class="th ev-flyer" data-ev="Rhythm & Reggae" alt=""><span>Fundraiser</span></div>
+      </div>
+      <h3 class="sec">Trending Events</h3>
+      <div class="rail">
+        <div class="tcard" data-go="detail"><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt="Rhythm and Reggae flyer"></div>
+          <div class="info"><div class="price">TT$100</div><div class="categ">R&amp;B · Reggae</div><div class="ename">Rhythm &amp; Reggae</div></div></div>
+        <div class="tcard"><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#7A2E12,#C65A1E)"><b>Bar-B-Que</b><span>Warrants &amp; Sgts Mess</span></div></div>
+          <div class="info"><div class="price">TT$100</div><div class="categ">Food · Lime</div><div class="ename">Annual Bar-B-Que</div></div></div>
+        <div class="tcard"><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#4A1030,#A4133C)"><b>Untamed</b><span>Jouvert 2027</span></div></div>
+          <div class="info"><div class="price">TT$0</div><div class="categ">Jouvert</div><div class="ename">Untamed Jouvert</div></div></div>
+      </div>
+      <h3 class="sec">Upcoming Events</h3>
+      <div class="wcard" data-go="detail"><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt=""></div>
+        <div class="info"><div class="price">TT$100</div><div class="categ">Fundraiser Concert</div><div class="ename" style="min-height:0">Rhythm &amp; Reggae — Sat 28 Nov, Camp Ogden</div></div></div>
+    </section>
+
+    <section class="screen" id="s-detail">
+      <div class="hero2"><button class="back" type="button" data-go="explore"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#0A0A0A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt="Rhythm and Reggae flyer"></div>
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="cat-line">Fundraiser Concert</div>
+        <div class="d-title">Rhythm &amp; Reggae</div>
+        <div class="d-price"><span class="p">TT$100 <small>/ person</small></span><span class="b">All fees included</span></div>
+        <hr class="rule">
+        <div class="sub-ev">R&amp;B and Reggae Fundraiser</div>
+        <div class="row"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#01CA48" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="addr">Saturday, 28 November 2026</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#01CA48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="addr">Camp Ogden</span><span class="dir">Direction</span></div>
+        <h3 class="sec" style="color:#0A0A0A;margin-top:14px">Event Details</h3>
+        <p class="body-copy">1st Infantry Battalion presents a night of rhythm &amp; blues and reggae — a fundraiser at Camp Ogden, 7:00 PM to 1:00 AM. One ticket, one price, your money straight to the battalion's own account.</p>
+        <button class="buy" type="button" data-go="pay">Buy Tickets</button>
+      </div>
+    </section>
+
+    <section class="screen" id="s-pay">
+      <div class="dim" data-go="detail">
+        <div class="cat-line">Fundraiser Concert</div>
+        <div class="d-title" style="color:#fff">Rhythm &amp; Reggae</div>
+        <div class="d-price"><span class="p" style="color:#fff">TT$100 <small>/ person</small></span><span class="b">All fees included</span></div>
+      </div>
+      <div class="paysheet">
+        <h4>Select Payment</h4>
+        <div class="payrow sel"><span class="pi" style="background:#0A2E18;color:var(--green)">B</span><span><span class="pn">Bank Transfer</span><br><span class="pm">Republic Bank ···· 0000</span></span><span class="tickc">✓</span></div>
+        <div class="payrow"><span class="pi" style="background:#242424;color:#fff;border:1px solid #3a3a3a">C</span><span><span class="pn">Pay by Card</span><br><span class="pm">Organiser's payment link</span></span><span class="tickc">✓</span></div>
+        <div class="payline"><span>TT$100 x 1 person</span><span>TT$100</span></div>
+        <div class="paytotal"><span style="color:var(--grey)">Total Price</span><b>TT$100</b></div>
+        <button class="swipe" type="button" id="swipeBtn">Swipe to Pay<span class="hdl">»</span></button>
+      </div>
+      <p style="text-align:center;color:#5c5c5c;font-size:12px;margin-top:14px">Tap the dimmed event above to go back</p>
+    </section>
+
+    <section class="screen green" id="s-ticket">
+      <div class="p-head"><button class="icon-btn" type="button" data-go="explore"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="p-title">Your E-Ticket</div><span style="width:33px"></span></div>
+      <div class="ticket">
+        <h4>Rhythm &amp; Reggae — R&amp;B and Reggae Fundraiser</h4>
+        <div class="grid2">
+          <div class="cell"><div class="lab">Date</div><div class="val">Saturday, 28 Nov 2026</div></div>
+          <div class="cell"><div class="lab">Time</div><div class="val">7:00 PM – 1:00 AM</div></div>
+          <div class="cell"><div class="lab">Ticket</div><div class="val">General</div></div>
+          <div class="cell"><div class="lab">Order</div><div class="val">RR26-0001</div></div>
+          <div class="cell full"><div class="lab">Place</div><div class="val">Camp Ogden</div></div>
+        </div>
+        <div class="perf"></div>
+        <div class="barcode"></div>
+        <div class="code">RR26-0001</div>
+      </div>
+      <div class="user-row" data-go="profile"><span class="av">T</span><span><span class="nm">Taylor (Demo)</span><br><span class="ref">EVT · RR26-0001 · 1 ticket</span></span><span class="ch">›</span></div>
+      <button class="home-btn" type="button" data-go="explore">Back to Home</button>
+    </section>
+
+    <section class="screen white" id="s-tickets">
+      <div class="p-head"><button class="icon-btn" type="button" data-go="explore" style="background:#F1F1F1"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#0A0A0A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="p-title">My Tickets</div><span style="width:33px"></span></div>
+      <div class="trow"><div class="th"><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt=""></div>
+        <div><div class="meta">Fundraiser Concert · RR26-0001</div><div class="tt">Rhythm &amp; Reggae</div><div class="when">Sat, 28 Nov 2026 · 7:00 PM</div>
+        <div class="acts"><span class="dir2">Direction</span><button class="show" type="button" data-go="ticket">Show Ticket</button></div></div></div>
+      <div class="trow"><div class="th"><div class="tile-txt" style="background:linear-gradient(160deg,#7A2E12,#C65A1E)">BBQ</div></div>
+        <div><div class="meta">Food · Lime · BBQ-1042</div><div class="tt">Annual Bar-B-Que</div><div class="when">Fri, 27 Nov 2026 · 11:00 AM</div>
+        <div class="acts"><span class="dir2">Direction</span><span class="exp">Expired</span></div></div></div>
+      <div class="trow" style="border-bottom:none"><div class="th"><div class="tile-txt" style="background:linear-gradient(160deg,#4A1030,#A4133C)">UJ</div></div>
+        <div><div class="meta">Jouvert · UJ27-0007</div><div class="tt">Untamed Jouvert</div><div class="when">Sun, 24 Jan 2027</div>
+        <div class="acts"><span class="dir2">Direction</span><button class="show" type="button" data-go="ticket">Show Ticket</button></div></div></div>
+    </section>
+
+    <section class="screen" id="s-profile">
+      <div class="p-head"><button class="icon-btn" type="button" data-go="explore"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="p-title">Profile</div><span style="width:33px"></span></div>
+      <div class="banner"></div>
+      <div class="avatar">T</div>
+      <div class="pname">Taylor (Demo)</div>
+      <div class="pjoin">Joined Nov 2026</div>
+      <div class="pstats"><div><b>6</b><span>Tickets</span></div><div><b>3</b><span>Events</span></div><div><b>2</b><span>Orders</span></div></div>
+      <h3 class="sec">Next up</h3>
+      <div class="wcard" data-go="detail"><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt=""></div>
+        <div class="info"><div class="price">TT$100</div><div class="categ">Fundraiser Concert</div><div class="ename" style="min-height:0">Rhythm &amp; Reggae — Sat 28 Nov</div></div></div>
+    </section>
+
+  </div></div>
+  <p class="foot">Prototype only — taps move you around; nothing is saved and no payment is taken.<br>Design: Evently by Ghoniyyu Maulidi / Kitani Studio · <a href="./">the ten-screen gallery</a></p>
+</div>
+<script src="../config.js"></script>
+<script>
+  function go(name) {
+    document.querySelectorAll(".screen").forEach(function (s) { s.classList.toggle("on", s.id === "s-" + name); });
+    document.querySelectorAll("#journey span").forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-j") === name); });
+    var el = document.getElementById("s-" + name); if (el) el.scrollTop = 0;
+  }
+  document.querySelectorAll("[data-go]").forEach(function (el) {
+    el.addEventListener("click", function () { go(el.getAttribute("data-go")); });
+  });
+  document.querySelectorAll(".ptile").forEach(function (t) {
+    t.addEventListener("click", function () { t.classList.toggle("sel"); });
+  });
+  document.querySelectorAll(".payrow").forEach(function (r) {
+    r.addEventListener("click", function () {
+      document.querySelectorAll(".payrow").forEach(function (x) { x.classList.remove("sel"); });
+      r.classList.add("sel");
+    });
+  });
+  var swipe = document.getElementById("swipeBtn");
+  swipe.addEventListener("click", function () {
+    if (swipe.dataset.busy) return; swipe.dataset.busy = "1";
+    swipe.firstChild.textContent = "Processing… ";
+    setTimeout(function () { swipe.dataset.busy = ""; swipe.firstChild.textContent = "Swipe to Pay"; go("ticket"); }, 750);
+  });
+  go("splash");
+  setTimeout(function () { if (document.getElementById("s-splash").classList.contains("on")) go("signin"); }, 4000);
+  var FALLBACK = "https://sjrubwotogjaxzeapndh.supabase.co/storage/v1/object/public/flyers/rhythm-reggae.jpg";
+  function paint(map) {
+    document.querySelectorAll(".ev-flyer").forEach(function (im) {
+      var url = map[im.getAttribute("data-ev")] || FALLBACK;
+      if (im.tagName === "IMG") im.src = url;
+    });
+  }
+  paint({});
+  try {
+    var cfg = window.TO_CONFIG || {};
+    if (cfg.SUPABASE_URL && cfg.ANON_KEY) {
+      fetch(cfg.SUPABASE_URL + "/rest/v1/rpc/public_events", {
+        method: "POST",
+        headers: { apikey: cfg.ANON_KEY, Authorization: "Bearer " + cfg.ANON_KEY, "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        var map = {};
+        ((j && j.events) || []).forEach(function (e) { if (e.flyer_url) map[e.name] = e.flyer_url; });
+        if (Object.keys(map).length) paint(map);
+      }).catch(function () {});
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>
