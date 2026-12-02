@@ -26,11 +26,12 @@
   @keyframes floaty { 50% { transform:translateY(-7px); } }
   .island { width:92px; height:23px; background:#000; border-radius:999px; margin:2px auto 8px; position:relative; z-index:5; }
   .viewport { position:relative; height:692px; border-radius:34px; overflow:hidden; background:radial-gradient(120% 55% at 12% -4%, rgba(245,166,35,.34), rgba(245,166,35,0) 55%), radial-gradient(110% 50% at 96% 22%, rgba(125,82,182,.30), rgba(125,82,182,0) 55%), radial-gradient(120% 55% at 50% 108%, rgba(187,93,57,.28), rgba(187,93,57,0) 58%), #0D0705; }
-  .screen { position:absolute; inset:0; overflow-y:auto; padding:14px 16px 22px; opacity:0; pointer-events:none; transform:translateX(14px); transition:opacity .28s ease, transform .28s ease; scrollbar-width:none; background:transparent; }
+  .screen { position:absolute; inset:0; overflow-y:auto; padding:14px 16px 22px; opacity:0; pointer-events:none; transform:translateX(14px); transition:opacity .28s ease, transform .28s ease; scrollbar-width:none; background:radial-gradient(250px 250px at 6% 4%, rgba(245,166,35,.55), rgba(245,166,35,0) 70%), radial-gradient(230px 230px at 96% 32%, rgba(125,82,182,.52), rgba(125,82,182,0) 70%), radial-gradient(200px 200px at 80% 76%, rgba(245,166,35,.34), rgba(245,166,35,0) 70%), radial-gradient(280px 280px at 46% 102%, rgba(187,93,57,.46), rgba(187,93,57,0) 70%); background-color:#0D0705; }
   .screen::-webkit-scrollbar { display:none; }
   .screen.on { opacity:1; pointer-events:auto; transform:none; }
-  .screen.green { background:radial-gradient(120% 55% at 12% -4%, rgba(245,166,35,.40), rgba(245,166,35,0) 55%), radial-gradient(110% 50% at 96% 22%, rgba(125,82,182,.36), rgba(125,82,182,0) 55%), radial-gradient(120% 55% at 50% 108%, rgba(187,93,57,.32), rgba(187,93,57,0) 58%); }
-  .screen.white { background:transparent; color:#fff; }
+  .screen.green { background:radial-gradient(260px 260px at 10% 2%, rgba(245,166,35,.62), rgba(245,166,35,0) 70%), radial-gradient(240px 240px at 94% 30%, rgba(125,82,182,.58), rgba(125,82,182,0) 70%), radial-gradient(220px 220px at 82% 78%, rgba(245,166,35,.4), rgba(245,166,35,0) 70%), radial-gradient(300px 300px at 44% 104%, rgba(187,93,57,.52), rgba(187,93,57,0) 70%); background-color:#0D0705; }
+  .screen.white { color:#fff; }
+  .cat, .tcard, .wcard, .field, .vbox, .ptile, .user-row, .pstats, .icon-btn { backdrop-filter:blur(18px) saturate(1.55) brightness(1.13); }
   .screen.on .rise { animation:rise .55s cubic-bezier(.2,.8,.25,1) both; animation-delay:var(--d, 0s); }
   @keyframes rise { from { opacity:0; transform:translateY(16px); } }
   [data-go] { cursor:pointer; }
@@ -130,7 +131,7 @@
   .hero2 { position:relative; height:252px; background:#000; border-radius:18px 18px 0 0; margin:-14px -16px 0; }
   .hero2 .fly { position:absolute; inset:0 0 26px 0; width:100%; height:calc(100% - 26px); object-fit:contain; }
   .hero2 .back { position:absolute; top:12px; left:12px; width:33px; height:33px; border-radius:50%; background:rgba(20,11,6,.42); backdrop-filter:blur(12px); border:1px solid var(--rim); display:flex; align-items:center; justify-content:center; z-index:2; cursor:pointer; }
-  .sheet { background:rgba(24,14,9,.55); backdrop-filter:blur(24px) saturate(1.3); color:#fff; border:1px solid var(--rim); border-radius:26px; margin-top:-24px; position:relative; padding:10px 18px 18px; box-shadow:0 -14px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.16); }
+  .sheet { background:rgba(34,20,12,.34); backdrop-filter:blur(26px) saturate(1.55) brightness(1.1); color:#fff; border:1px solid var(--rim); border-radius:26px; margin-top:-24px; position:relative; padding:10px 18px 18px; box-shadow:0 -14px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.16); }
   .handle { width:44px; height:5px; border-radius:99px; background:rgba(255,255,255,.55); margin:2px auto 13px; }
   .cat-line { color:var(--tan); font-size:12.5px; }
   .d-title { font-size:22px; font-weight:800; line-height:1.2; margin:3px 0 8px; }
@@ -147,7 +148,7 @@
   .buy { display:block; width:100%; margin-top:15px; background:#fff; color:#140B06; border:none; font-weight:800; font-size:15.5px; padding:14px; border-radius:999px; cursor:pointer; box-shadow:0 14px 30px rgba(0,0,0,.45), inset 0 1px 0 #fff; }
   /* payment */
   .dim { opacity:.38; }
-  .paysheet { background:rgba(24,14,9,.55); backdrop-filter:blur(24px) saturate(1.3); border:1px solid var(--rim); border-radius:24px; padding:18px; margin-top:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 20px 40px rgba(0,0,0,.5); }
+  .paysheet { background:rgba(34,20,12,.34); backdrop-filter:blur(26px) saturate(1.55) brightness(1.1); border:1px solid var(--rim); border-radius:24px; padding:18px; margin-top:14px; box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 20px 40px rgba(0,0,0,.5); }
   .paysheet h4 { margin:0 0 13px; font-size:16.5px; font-weight:800; }
   .payrow { display:flex; align-items:center; gap:11px; background:rgba(255,255,255,.06); border-radius:14px; padding:12px 13px; margin-bottom:9px; cursor:pointer; border:1.5px solid rgba(255,255,255,.10); }
   .payrow.sel { border-color:var(--acc); }
@@ -276,7 +277,7 @@
         <div class="tcard rise" style="--d:.02s" data-go="detail"><div class="media"><img class="amb ev-flyer" data-ev="Rhythm & Reggae" alt=""><img class="fly ev-flyer" data-ev="Rhythm & Reggae" alt="Rhythm and Reggae flyer"></div>
           <div class="info"><div class="price">TT$100</div><div class="categ">R&amp;B · Reggae</div><div class="ename">Rhythm &amp; Reggae</div></div></div>
         <div class="tcard rise" style="--d:.1s"><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#7A2E12,#C65A1E)"><b>Bar-B-Que</b><span>Warrants &amp; Sgts Mess</span></div></div>
-          <div class="info"><div class="price">TT$100</div><div class="categ">Food · Lime</div><div class="ename">Annual Bar‑B‑Que</div></div></div>
+          <div class="info"><div class="price">TT$100</div><div class="categ">Food · Lime</div><div class="ename">Annual<br>Bar‑B‑Que</div></div></div>
         <div class="tcard rise" style="--d:.18s"><div class="media"><div class="tile-txt" style="background:linear-gradient(160deg,#4A1030,#A4133C)"><b>Untamed</b><span>Jouvert 2027</span></div></div>
           <div class="info"><div class="price">TT$0</div><div class="categ">Jouvert</div><div class="ename">Untamed Jouvert</div></div></div>
       </div>
@@ -344,7 +345,7 @@
         <div><div class="meta">Fundraiser Concert · RR26-0001</div><div class="tt">Rhythm &amp; Reggae</div><div class="when">Sat, 28 Nov 2026 · 7:00 PM</div>
         <div class="acts"><span class="dir2">Direction</span><button class="show" type="button" data-go="ticket">Show Ticket</button></div></div></div>
       <div class="trow"><div class="th"><div class="tile-txt" style="background:linear-gradient(160deg,#7A2E12,#C65A1E)">BBQ</div></div>
-        <div><div class="meta">Food · Lime · BBQ-1042</div><div class="tt">Annual Bar‑B‑Que</div><div class="when">Fri, 27 Nov 2026 · 11:00 AM</div>
+        <div><div class="meta">Food · Lime · BBQ-1042</div><div class="tt">Annual<br>Bar‑B‑Que</div><div class="when">Fri, 27 Nov 2026 · 11:00 AM</div>
         <div class="acts"><span class="dir2">Direction</span><span class="exp">Expired</span></div></div></div>
       <div class="trow" style="border-bottom:none"><div class="th"><div class="tile-txt" style="background:linear-gradient(160deg,#4A1030,#A4133C)">UJ</div></div>
         <div><div class="meta">Jouvert · UJ27-0007</div><div class="tt">Untamed Jouvert</div><div class="when">Sun, 24 Jan 2027</div>
@@ -364,7 +365,7 @@
     </section>
 
   </div></div>
-  <p class="foot">Prototype only — taps move you around; nothing is saved and no payment is taken.<br>Design: Evently by Ghoniyyu Maulidi / Kitani Studio · <a href="./">the ten-screen gallery</a></p>
+  <p class="foot">Prototype only — taps move you around; nothing is saved and no payment is taken.<br>Layout: Evently by Kitani Studio · Glass language: SM Rubel (Dribbble's top glass event app) with Sheikh Elias's frost · <a href="app.html">the green edition</a> · <a href="./">the gallery</a></p>
 </div>
 <script src="../config.js"></script>
 <script>
