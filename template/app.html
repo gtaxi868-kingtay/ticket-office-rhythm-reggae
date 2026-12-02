@@ -21,7 +21,8 @@
   .journey { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:20px auto 22px; max-width:640px; }
   .journey span { font-size:11.5px; font-weight:700; color:#6f6f6f; border:1px solid #222; border-radius:999px; padding:6px 11px; transition:all .25s; }
   .journey span.on { color:#04150a; background:var(--green); border-color:var(--green); box-shadow:0 0 18px rgba(1,202,72,.45); }
-  .phone { width:342px; max-width:94vw; margin:0 auto; background:#0B0B0B; border:1px solid #2b2b2b; border-radius:46px; padding:12px; box-shadow:0 50px 100px rgba(0,0,0,.85), 0 0 110px rgba(1,202,72,.13), inset 0 1px 0 rgba(255,255,255,.06); text-align:left; animation:floaty 8s ease-in-out infinite; }
+  .phone { width:342px; max-width:94vw; margin:0 auto; background:#0B0B0B; border:1px solid #2b2b2b; border-radius:46px; padding:12px; box-shadow:0 50px 100px rgba(0,0,0,.85), 0 0 110px rgba(1,202,72,.13), inset 0 1px 0 rgba(255,255,255,.06); text-align:left; animation:floaty 8s ease-in-out infinite; position:relative; }
+  .phone::before { content:""; position:absolute; inset:-46px -30px; background:radial-gradient(50% 42% at 50% 46%, rgba(1,202,72,.30), rgba(1,202,72,0) 70%); filter:blur(28px); z-index:-1; pointer-events:none; }
   @keyframes floaty { 50% { transform:translateY(-7px); } }
   .island { width:92px; height:23px; background:#000; border-radius:999px; margin:2px auto 8px; position:relative; z-index:5; }
   .viewport { position:relative; height:692px; border-radius:34px; overflow:hidden; background:#0B0B0B; }
@@ -110,7 +111,7 @@
   .cat .thtxt { width:33px; height:33px; border-radius:8px; flex:none; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; color:#fff; }
   .rail { display:flex; gap:12px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
   .rail::-webkit-scrollbar { display:none; }
-  .tcard { width:140px; flex:none; background:#101010; border-radius:16px; overflow:hidden; box-shadow:0 16px 32px rgba(0,0,0,.55); }
+  .tcard { width:140px; flex:none; background:#141414; border:1px solid #2A2A2A; border-radius:16px; overflow:hidden; box-shadow:0 20px 38px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06); }
   .tcard .media { position:relative; height:148px; background:#181818; overflow:hidden; }
   .tcard .amb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(16px) saturate(1.4); transform:scale(1.3); opacity:.85; }
   .tcard .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
@@ -120,8 +121,8 @@
   .tcard .info { padding:10px 12px 12px; }
   .price { font-size:16.5px; font-weight:800; }
   .categ { color:var(--grey); font-size:11.5px; margin-top:1px; }
-  .ename { font-size:14px; font-weight:800; line-height:1.25; margin-top:2px; min-height:35px; }
-  .wcard { background:#101010; border-radius:14px; overflow:hidden; display:flex; }
+  .ename { font-size:13px; font-weight:800; line-height:1.3; margin-top:2px; min-height:34px; }
+  .wcard { background:#141414; border:1px solid #2A2A2A; border-radius:14px; overflow:hidden; display:flex; box-shadow:0 16px 32px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.06); }
   .wcard .media { position:relative; width:112px; height:100px; flex:none; background:#181818; overflow:hidden; }
   .wcard .amb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(14px) saturate(1.4); transform:scale(1.3); opacity:.85; }
   .wcard .fly { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
@@ -163,7 +164,7 @@
   .swipe .hdl { position:absolute; right:6px; top:6px; bottom:6px; width:40px; background:#fff; color:var(--green); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:17px; animation:nudge 1.6s ease-in-out infinite; }
   @keyframes nudge { 0%,100% { transform:translateX(0); } 50% { transform:translateX(-5px); } }
   /* ticket */
-  .ticket { background:#fff; color:#0A0A0A; border-radius:21px; padding:19px 19px 15px; margin-top:6px; box-shadow:0 26px 48px rgba(0,60,25,.38), inset 0 1px 0 #fff; position:relative; overflow:hidden; }
+  .ticket { background:#fff; color:#0A0A0A; border-radius:21px; padding:19px 19px 15px; margin-top:6px; box-shadow:0 34px 60px rgba(0,45,18,.6), 0 6px 18px rgba(0,45,18,.45), inset 0 1px 0 #fff; position:relative; overflow:hidden; }
   .ticket::after { content:""; position:absolute; inset:0; background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.5) 48%, transparent 62%); transform:translateX(-120%); pointer-events:none; }
   .screen.on .ticket::after { animation:sheen 1.1s ease .35s 1; }
   @keyframes sheen { to { transform:translateX(120%); } }
