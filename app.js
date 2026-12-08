@@ -63,6 +63,64 @@ async function rpc(fn, args = {}) {
 }
 const authed = (fn, args = {}) => rpc(fn, { p_token: session.token, ...args });
 
+/* ---------------- G868 link (8 Dec 2026) ---------------- */
+/* The trigger, organiser side: the dashboard shows whether this Ticket
+   Office event is linked to a G868 show, and which purchases filled
+   the G868 flow. The read is G868's public
+   get_g868_link_for_ticket_office_event — same REST/RPC path as rpc(),
+   but against the G868 project (TO_CONFIG.G868_*). It returns counts
+   and ticket references only, never buyer names, addresses or phones:
+   the organiser matches each reference to the Ticket Office order.
+   This never throws and never blocks the dashboard: if G868 cannot be
+   reached, the box says so and the rest of the dashboard stands. */
+async function g868Rpc(fn, args = {}) {
+  if (!CFG.G868_SUPABASE_URL || !CFG.G868_ANON_KEY) throw new Error("G868 is not configured.");
+  const res = await fetch(CFG.G868_SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": CFG.G868_ANON_KEY, "Authorization": "Bearer " + CFG.G868_ANON_KEY },
+    body: JSON.stringify(args)
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* empty body */ }
+  if (!res.ok) throw new Error((data && (data.message || data.hint)) || ("Server error " + res.status));
+  return data;
+}
+function g868BoxHTML(e, link) {
+  if (!link || !link.success) {
+    return `<div class="card" id="g868Box"><h3>Linked to G868</h3>` +
+      `<p class="muted">The G868 link could not be checked — check your signal and pull down to try again. Ticket Office sales are not affected.</p></div>`;
+  }
+  if (!link.linked) {
+    return `<div class="card" id="g868Box"><h3>Linked to G868</h3>` +
+      `<p class="muted">Not linked to G868 yet — this event has no G868 show. Link the show in G868 (admin), and the purchases that fill the G868 flow will show here.</p></div>`;
+  }
+  const flows = (link.flows || []).map((f) =>
+    `<div class="breakdown-row"><span>${esc(f.ticket_ref)} • ${esc(f.g868_ticket_code)}</span>` +
+    `<strong>${f.ticket_qty} ticket${f.ticket_qty === 1 ? "" : "s"} • ${money(f.ticket_total_cents / 100)} • ride there ${f.ride_there_booked ? "booked" : "open"} • ride home ${f.ride_home_booked ? "booked" : "open"}</strong></div>`).join("");
+  return `<div class="card" id="g868Box"><h3>Linked to G868 — ${esc(link.show_name || "")}</h3>` +
+    `<p class="muted">${link.ticket_count} purchase${link.ticket_count === 1 ? "" : "s"} filled the G868 flow (${money((link.ticket_total_cents || 0) / 100)}) • ` +
+    `${link.rides_there_booked} ride${link.rides_there_booked === 1 ? "" : "s"} there booked • ${link.rides_home_booked} ride${link.rides_home_booked === 1 ? "" : "s"} home booked.</p>` +
+    (flows ? flows : `<p class="muted">No purchases have filled the flow yet.</p>`) +
+    (link.show_slug ? `<p style="margin-top:8px"><a href="show.html?show=${encodeURIComponent(link.show_slug)}">Open the show page →</a></p>` : "") +
+    `</div>`;
+}
+async function renderG868Link() {
+  const box = $("analyticsBox");
+  if (!box) return;
+  const old = $("g868Box");
+  if (old) old.remove();
+  const e = activeEvent();
+  if (!e) return;
+  let link = null;
+  try {
+    link = await g868Rpc("get_g868_link_for_ticket_office_event", { p_ticket_office_event_id: String(e.id) });
+  } catch (err) { link = null; }
+  // The active event may have changed while the read was in flight;
+  // never paint another event's link under this one.
+  if (!activeEvent() || activeEvent().id !== e.id) return;
+  box.insertAdjacentHTML("beforeend", g868BoxHTML(e, link));
+}
+
 /* ---------------- session storage ---------------- */
 function saveSession() {
   if (session) localStorage.setItem("to_session", JSON.stringify(session));
@@ -268,6 +326,7 @@ async function renderDashboard() {
   const idx = eventsCache.findIndex((e) => e.id === activeEventId);
   if (idx > 0) c.scrollTo({ left: idx * (c.clientWidth * 0.86 + 14) });
   await renderAnalytics();
+  renderG868Link();
 }
 
 function bindHero() {
@@ -286,7 +345,7 @@ function bindHero() {
     const w = c.clientWidth * 0.86 + 14;
     const i = Math.round(c.scrollLeft / w);
     if (eventsCache[i] && eventsCache[i].id !== activeEventId) {
-      activeEventId = eventsCache[i].id; syncEventSelects(); renderAnalytics();
+      activeEventId = eventsCache[i].id; syncEventSelects(); renderAnalytics(); renderG868Link();
       $("heroDots").querySelectorAll("[data-dot]").forEach((d, di) =>
         d.classList.toggle("on", di === i));
     }
