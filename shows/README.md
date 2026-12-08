@@ -7,31 +7,51 @@ WhatsApp + home address, places the order, and on the same page is offered
 both rides — there and home after — as part of the ticket. The ticket and
 the ride are one purchase flow, not two things the buyer has to figure out.
 
-## What is mechanism, what is waiting on Coutain
+## How the show gets in — the upload, not Taylor
+
+The show is uploaded in the app, self-service: "Add a show" in Coutain's
+seat/app. What goes in is a picture (the poster or flyer) and a few details
+from the promoter: date, venue, start time, and the ticket/lane prices.
+Coutain gets them from the promoter and puts them in, or the promoter puts
+them in directly through the promoter link. Either way, Taylor does not
+have to enter the show. He is not the bottleneck.
+
+The upload and the show record are being built in parallel in the G-Taxi
+repo. This page only READS the record and renders it. No show is invented
+by this build: the page hard-codes no date, venue, lane or price, and the
+only show file shipped here is a clearly-marked TEST record in the upload's
+shape, so the mechanism can be proven before any real show is uploaded.
+
+## What is mechanism, what is waiting on the upload
 
 MECHANISM (built, in this PR):
 
-- `show.html` + `show.js` — the promoter-link event page. Data-driven: it
-  reads `shows/<slug>.json` and renders the show, its lanes and its
-  checkout. No date, venue, lane or price is hard-coded in the page.
+- `show.html` + `show.js` — the promoter-link event page. It reads the
+  uploaded show record through one function, `loadShowRecord()` in
+  `show.js`, and renders the show's picture, date, venue, start time and
+  lanes, plus its checkout. It wears the Ticket Office look (existing
+  `styles.css` classes).
 - The checkout — lane steppers, buyer details, pickup (home) address,
-  order summary. When the show file carries a real Ticket Office event id
-  and tenant slug, checkout calls the existing `place_order` RPC exactly as
-  the shop does. Until then it runs the TEST checkout (below).
+  order summary. When the record carries a real Ticket Office event id and
+  tenant slug, checkout calls the existing `place_order` RPC exactly as the
+  shop does. Until then it runs the TEST checkout (below).
 - The ride offer — after the order, both legs on the same page with deep
   links into the G-Taxi rider app and the exact handoff payload, copyable.
-- `shows/coutain-test.json` — a TEST show only, so the mechanism can be
-  proven before the real show exists.
+- `shows/coutain-test.json` — a TEST show record in the upload's shape
+  only, so the mechanism can be proven before a real show is uploaded.
 
-WAITING ON COUTAIN (nothing here invents a show):
+WAITING ON THE UPLOAD / THE PROMOTER (nothing here invents a show):
 
-- The real show: date, start and end time, venue, lanes and their prices,
-  and the promoter's name. Those replace the TEST values in the show file.
-- The real venue's pinned position (latitude/longitude). Dispatch cannot
-  plan without it — `plan_event_ride` refuses an event with no venue
-  position.
+- The real show, through the upload: the poster picture, date, venue,
+  start time, and the lane prices. The promoter supplies them; Coutain or
+  the promoter puts them in.
+- The real venue's pinned position (latitude/longitude) in the record.
+  Dispatch cannot plan without it — `plan_event_ride` refuses an event
+  with no venue position. If the upload captures only a venue name, the
+  position must be pinned before the ride planning switches on; the page
+  says so on the ride offer until it is there.
 - A row in G-Taxi `public.events` for the show (name, `event_date` = show
-  start, `lat`, `lng`). Its uuid goes in the show file as `g_event_id`.
+  start, `lat`, `lng`). Its uuid goes in the record as `g_event_id`.
   Until it exists, the ride links carry the show fields and book a plain
   ride to the venue; the arrive-by planning switches on the moment the id
   is set.
@@ -41,30 +61,39 @@ WAITING ON COUTAIN (nothing here invents a show):
 - Phone proof: a real purchase on a real phone, both ride links opening the
   rider app with the trip filled in.
 
-## The show file
+## The show record — exact fields this page needs
 
-`shows/<slug>.json` fields:
+The record is what the upload writes. The page reads it through
+`loadShowRecord()` in `show.js`. Today that function fetches
+`shows/<slug>.json` — the record in exactly this shape, written into this
+repo. Where the upload writes the real record is the parallel worker's
+call; when that lands, only that function's fetch target changes. The
+shape it must return is fixed here:
 
-| Field | What it is |
-| --- | --- |
-| `test_show` | `true` = TEST show. The page shows the TEST banner and the TEST checkout runs. `false` (or absent) = real show. |
-| `show_slug` | The slug in the link: `show.html?show=<slug>`. |
-| `artist`, `name`, `tagline` | Who, what, one line. |
-| `event_date` | `YYYY-MM-DD`. The page works out the weekday itself. |
-| `start_time`, `end_time` | Free text as the buyer sees it, e.g. `7:00 PM`. |
-| `show_start_iso`, `show_end_iso` | ISO 8601 with offset, e.g. `2026-12-19T19:00:00-04:00`. These are what the ride handoff carries — the start is the arrive-by time. |
-| `timezone` | e.g. `America/Port_of_Spain`. |
-| `venue.name`, `venue.address` | As the buyer sees them. |
-| `venue.lat`, `venue.lng` | The pinned venue position. Required for dispatch. |
-| `lanes[]` | The ticket types: `id`, `name`, `price` (TT$), `description`. |
-| `promoter.name` | Who is sharing the link. |
-| `ticket_office_event_id` | The Ticket Office event id, or `null` (TEST). |
-| `ticket_office_slug` | The tenant slug for `place_order`, or `""` (TEST). |
-| `g_event_id` | The uuid of the row in G-Taxi `public.events`, or `null` (TEST). |
+| Field | Type | Who fills it | What it is |
+| --- | --- | --- | --- |
+| `show_slug` | string | upload | The slug in the link: `show.html?show=<slug>`. |
+| `artist` | string | upload | Who, e.g. `Coutain`. |
+| `name` | string | upload | The show name as the buyer sees it. |
+| `poster_url` | string or `null` | upload | The picture — poster or flyer URL. `null` = no picture; the page renders without one and never invents art. |
+| `event_date` | `YYYY-MM-DD` | upload | The date. The page works out the weekday itself. |
+| `start_time`, `end_time` | string | upload | Free text as the buyer sees it, e.g. `7:00 PM`. |
+| `show_start_iso`, `show_end_iso` | ISO 8601 with offset, e.g. `2026-12-19T19:00:00-04:00` | upload (or derived at upload) | These are what the ride handoff carries — the start is the arrive-by time, the end is when the ride home is set for. |
+| `timezone` | string | upload | e.g. `America/Port_of_Spain`. |
+| `venue.name`, `venue.address` | string | upload | As the buyer sees them. |
+| `venue.lat`, `venue.lng` | number | upload (pinned position) | REQUIRED for dispatch. See above. |
+| `lanes[]` | array | upload | The ticket types: `id`, `name`, `price` (TT$), `description`. |
+| `promoter.name` | string | upload | Who is sharing the link. |
+| `test_show` | boolean | upload | `true` = TEST record. The page shows the TEST banner and runs the TEST checkout. `false` (or absent) = real show. |
+| `ticket_office_event_id` | string or `null` | filled when linked | The Ticket Office event id. `null` = TEST checkout. |
+| `ticket_office_slug` | string | filled when linked | The tenant slug for `place_order`. `""` = TEST checkout. |
+| `g_event_id` | string (uuid) or `null` | filled when the G-Taxi events row exists | The uuid of the row in G-Taxi `public.events`. `null` = plain ride to the venue, no arrive-by planning. |
 
-To go real: copy `coutain-test.json` to the real slug, replace the TEST
-values, set `test_show` to `false`, fill the three ids above, and share
-`show.html?show=<real slug>`. Nothing else changes.
+If the record is missing, incomplete, or has no lanes or no venue, the
+page says so plainly: either no show has been added on this link yet (the
+promoter adds it through the upload) or the record is incomplete (the
+promoter finishes it in the upload). The page never fills a gap with a
+guess.
 
 ## The handoff contract — what a ticket hands dispatch
 
@@ -141,9 +170,10 @@ Notes:
 - `arrive_by` in the link is the show start for display and cross-check
   against the event row's `event_date`. The plan itself is computed from
   the row, not from the link.
-- While `g_event_id` is null (TEST), the link omits `event_id`. The rider
-  app then books a plain ride to the venue from the `lat`/`lng`/`dropoff`
-  fields. The arrive-by planning cannot switch on without the row.
+- While `g_event_id` is null (TEST record, or a real show whose events row
+  does not exist yet), the link omits `event_id`. The rider app then books
+  a plain ride to the venue from the `lat`/`lng`/`dropoff` fields. The
+  arrive-by planning cannot switch on without the row.
 
 ### Leg 2 — ride home (scheduled ride, not an event ride)
 
@@ -209,15 +239,20 @@ single charge does not exist and is not claimed.
 
 ## Verification done for this PR
 
-- The TEST page renders at phone size (390×844) — screenshot in the PR
-  checks.
+- The TEST record renders at phone size (390×844) — screenshot in the PR
+  checks. The record has no poster, and the page renders without one.
 - A TEST ticket purchase was walked through in a headless browser: lane
   chosen, buyer details + pickup address entered, TEST order placed, the
   ride offer appears with both legs, and the payload carries show, date,
   venue, start time and both deep links.
 - The real `place_order` path and the live Ticket Office back end are NOT
-  verified here — no real event exists to order against, and the live DB
-  state is unverified from this side. That is phone + real-show work.
+  verified here — no real show has been uploaded to order against, and the
+  live DB state is unverified from this side. That is phone + real-show
+  work.
 - The `gtaxi://event-ride` route does not exist in the rider app yet. The
   receiving side (parallel G-Taxi work) adds it to match this contract.
   Until then the fallback `gtaxi://request` link is the working ride.
+- The upload itself is the parallel worker's piece, not this PR's. What
+  this PR fixes is the shape the upload must write (the table above) and
+  the single read point (`loadShowRecord()`); where the upload writes the
+  real record is still that worker's call.

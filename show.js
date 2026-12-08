@@ -9,21 +9,34 @@
      lane, gives name + WhatsApp + home (pickup) address, places the order,
      and is offered both rides on the same page. The ticket and the ride are
      one purchase flow, not two things the buyer has to figure out.
-   - Show data is data-driven: shows/<slug>.json. A real show drops in by
-     replacing the TEST values in that file — nothing in this page hard-codes
-     a date, venue, lane or price.
+   - THE SHOW COMES FROM AN UPLOADED RECORD, NOT FROM THIS PAGE. The show
+     is added through the upload ("Add a show" in Coutain's seat/app,
+     built in parallel in the G-Taxi repo): a picture (the poster or
+     flyer) and a few details from the promoter — date, venue, start time
+     and the lane prices. Coutain puts them in from the promoter, or the
+     promoter puts them in directly through the promoter link. Taylor does
+     not enter the show; he is not the bottleneck. This page only READS
+     the record and renders it. Nothing in this page hard-codes a date,
+     venue, lane or price, and no show is invented by this build.
+   - The record is read through loadShowRecord() below — one function, one
+     fetch. Today it reads shows/<slug>.json, the record in exactly the
+     shape the upload writes. Where the upload writes the real record is
+     the parallel worker's call; when that lands, only that function's
+     fetch target changes. The shape it must return is in shows/README.md.
 
    TEST vs REAL (read before believing anything on this page)
-   - The shipped file shows/coutain-test.json is a TEST show: test date,
-     test venue, TEST prices, no promoter, no Ticket Office event id and no
-     G-Taxi event id. Its checkout is a TEST checkout: it builds a TEST
-     order reference, places NO order, moves NO money and calls NO backend.
-     It exists only to prove the mechanism.
-   - When the real show exists, shows/<slug>.json carries
-     ticket_office_event_id + ticket_office_slug, and checkout calls the
-     existing place_order RPC exactly as the shop does (same arguments, same
-     endpoint). That real path is built but UNPROVEN live — no real event
-     exists yet to place an order against.
+   - The shipped file shows/coutain-test.json is a TEST show RECORD in the
+     upload's shape: test date, test venue, TEST prices, no poster, no
+     promoter, no Ticket Office event id and no G-Taxi event id. Its
+     checkout is a TEST checkout: it builds a TEST order reference, places
+     NO order, moves NO money and calls NO backend. It exists only to
+     prove the mechanism.
+   - When a real show is uploaded, the record carries the promoter's
+     picture, date, venue, start time and lane prices, and checkout calls
+     the existing place_order RPC exactly as the shop does (same arguments,
+     same endpoint) once the record also carries ticket_office_event_id +
+     ticket_office_slug. That real path is built but UNPROVEN live — no
+     real show exists yet to place an order against.
    - The ride itself is booked in the G-Taxi rider app, opened by the deep
      links this page builds. The rider app must add the `event-ride` route
      named in shows/README.md; until then the plain `gtaxi://request`
@@ -70,26 +83,38 @@ function fmtTimeShort(iso) {
   return hh + ":" + mm + " " + ap;
 }
 
+/* The show record: one function, one fetch. The record is written by the
+   upload ("Add a show"), never by hand. Today it is read from
+   shows/<slug>.json — the record in exactly the shape the upload writes.
+   When the parallel worker's upload lands and the record lives elsewhere,
+   only this function's fetch target changes; the shape it must return is
+   fixed in shows/README.md ("the show record — exact fields"). */
+async function loadShowRecord(slug) {
+  const res = await fetch("shows/" + encodeURIComponent(slug) + ".json", { cache: "no-store" });
+  if (!res.ok) return null;
+  return res.json();
+}
+
 async function boot() {
   const slug = (new URLSearchParams(location.search).get("show") || "").trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
     showErr("No show on this link. A promoter link looks like show.html?show=coutain-test — ask the promoter for the full link.");
     return;
   }
-  let res;
+  let record;
   try {
-    res = await fetch("shows/" + encodeURIComponent(slug) + ".json", { cache: "no-store" });
+    record = await loadShowRecord(slug);
   } catch (e) {
     showErr("Could not load the show. Check your signal and try again.");
     return;
   }
-  if (!res.ok) {
-    showErr("This show is not on sale here (" + res.status + "). Ask the promoter for the right link.");
+  if (!record) {
+    showErr("No show has been added on this link yet. The promoter adds the show — picture, date, venue, start time and lane prices — through the upload, and this page renders it once it is there.");
     return;
   }
-  try { show = await res.json(); } catch (e) { showErr("This show's details could not be read."); return; }
+  try { show = record; } catch (e) { showErr("This show's details could not be read."); return; }
   if (!show || !Array.isArray(show.lanes) || !show.venue) {
-    showErr("This show's details are incomplete — it has no lanes or no venue yet.");
+    showErr("This show's record is incomplete — it has no lanes or no venue yet. The promoter finishes it in the upload.");
     return;
   }
   renderShow();
@@ -100,6 +125,13 @@ async function boot() {
 
 function renderShow() {
   $("testBanner").classList.toggle("hidden", !show.test_show);
+  // The picture comes from the uploaded record. A record with no poster
+  // (like the TEST record) renders without one — the page never invents art.
+  const poster = $("showPoster");
+  if (show.poster_url) {
+    poster.src = show.poster_url; poster.alt = show.name + " poster";
+    poster.classList.remove("hidden");
+  } else poster.classList.add("hidden");
   $("showKicker").textContent = (show.artist || "") + " presents";
   $("showName").textContent = show.name;
   $("showMeta").textContent = [fmtDateLong(show.event_date), show.start_time, show.end_time ? "ends " + show.end_time : ""].filter(Boolean).join(" • ");
