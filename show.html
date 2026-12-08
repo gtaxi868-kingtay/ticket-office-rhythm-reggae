@@ -25,6 +25,11 @@
   .payload-box { white-space:pre-wrap; word-break:break-word; background:#F2F5FB; border:1px solid #E3E8F4; border-radius:12px; padding:12px; font-size:12px; text-align:left; max-height:260px; overflow:auto; margin:8px 0; }
   .steps-bar { display:flex; gap:8px; justify-content:center; margin:0 0 14px; font-size:13px; font-weight:700; color:var(--muted); }
   .steps-bar span.on { color:var(--violet); }
+  .g868-bar { background:#F5F0FF; border:1.5px solid var(--violet); border-radius:14px; padding:12px 14px; font-size:14px; font-weight:600; text-align:left; margin:0 0 16px; }
+  .g868-bar a { color:var(--violet); font-weight:800; white-space:nowrap; }
+  .g868-panel { border:1.5px solid var(--violet); border-radius:16px; padding:14px; margin:12px 0 0; }
+  .g868-panel h3 { margin:0 0 6px; font-size:16px; }
+  .g868-panel p { margin:6px 0; font-size:14.5px; }
   .copy-row { display:flex; gap:8px; }
   .copy-row .btn { flex:1; }
 </style>
@@ -40,6 +45,14 @@
 
     <div id="showPage" class="hidden">
       <div id="testBanner" class="test-banner hidden">TEST SHOW — no real date, venue or price yet. This page proves the promoter-link mechanism only. No order placed here is real and no money moves.</div>
+
+      <!-- THE TRIGGER (8 Dec 2026): the visible link to G868. This bar
+           is on the page before any ticket is bought, so the buyer sees
+           — before paying — that this ticket is part of G868 and carries
+           a ride. The events page inside G868 is the rider app: before
+           the order the link opens G868 itself; after the order it opens
+           the show's ride page in G868 with this ticket already on it. -->
+      <div id="g868Bar" class="g868-bar">This ticket is part of <strong>G868</strong> — your ride there and back is included. Your ticket carries a G868 code, and the sale is counted for the driver, the artist, the platform and the promoter. <a id="g868BarLink" href="https://g868.vercel.app" target="_blank" rel="noopener">See it on G868 →</a></div>
 
       <div class="show-hero">
         <img id="showPoster" class="shop-hero-img hidden" alt="">
@@ -71,6 +84,20 @@
         <div id="orderRef" class="done-ref" style="text-align:center"></div>
         <p id="orderText"></p>
         <p id="orderPayNote" class="muted"></p>
+
+        <!-- THE TRIGGER, filled by the purchase (8 Dec 2026): the G868
+             code, the ride request opened with the pickup address, and
+             the sale recorded for the split. Filled by sendPurchaseToG868
+             in show.js; a TEST order never calls G868 and says so. -->
+        <div id="g868Panel" class="g868-panel hidden">
+          <h3>Your G868 ticket</h3>
+          <p id="g868CodeLine" class="hidden">G868 code: <strong id="g868Code"></strong></p>
+          <p id="g868RideLine" class="hidden"></p>
+          <p id="g868SaleLine" class="hidden"></p>
+          <p id="g868Note" class="muted"></p>
+          <p id="g868Error" class="error hidden"></p>
+          <button id="g868Retry" type="button" class="btn small hidden">Try the G868 link again</button>
+        </div>
       </div>
 
       <!-- STEP 3b: the ride offer — ticket + ride, one purchase -->

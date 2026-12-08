@@ -50,6 +50,19 @@
      and lat/lng (venue position) or planning refuses it.
    - This page hands over, per leg, the exact create_ride body plus the
      deep link that carries it. See buildRidePayload() and shows/README.md.
+
+   THE TRIGGER (8 Dec 2026) — the purchase fills the G868 flow.
+   The deep links above only OPEN the rider app; until this trigger,
+   nothing on the G868 side ever heard about the purchase. When a REAL
+   order is placed, this page now calls G868's record_ticket_purchase
+   (same public REST/RPC path as rpc() below, but against the G868
+   project in TO_CONFIG): one call issues the G868 ticket code, opens
+   the ride request with the buyer's pickup address, and records the
+   sale for the four-way split — driver, artist, platform, promoter.
+   A TEST order never calls it. If the call fails, the ticket still
+   stands in Ticket Office and the ride buttons below still work; the
+   panel says so plainly and offers a retry. The G868 side is defined
+   in the G-Taxi repo, migration 20261208160000_ticket_purchase_trigger.
    ========================================================================== */
 const CFG = window.TO_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -190,6 +203,23 @@ async function rpc(fn, args) {
   return data;
 }
 
+/* The G868 side of the trigger: the same REST/RPC path as rpc(), but
+   against the G868 project (TO_CONFIG.G868_*). The intake is a public
+   RPC — the static page holds only the public anon key — and it is the
+   only writer the page ever calls on G868. */
+async function g868Rpc(fn, args) {
+  if (!CFG.G868_SUPABASE_URL || !CFG.G868_ANON_KEY) throw new Error("This page is not linked to G868 yet.");
+  const res = await fetch(CFG.G868_SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": CFG.G868_ANON_KEY, "Authorization": "Bearer " + CFG.G868_ANON_KEY },
+    body: JSON.stringify(args)
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* empty body */ }
+  if (!res.ok) throw new Error((data && (data.message || data.hint)) || ("Server error " + res.status));
+  return data;
+}
+
 /* The real path uses the shop's own place_order RPC, unchanged: the same
    arguments the shop sends (p_slug, p_event_id, p_lines, buyer name and
    WhatsApp), plus the pickup address as an order answer so the organiser
@@ -236,6 +266,10 @@ async function submitOrder(ev) {
     lastOrder = { order, lines, buyer };
     showOrderDone(order, lines, buyer);
     buildRideOffer(order, lines, buyer);
+    // THE TRIGGER: a real order fills the G868 flow; a TEST order never
+    // calls G868 and the panel says so.
+    if (order.real) sendPurchaseToG868(order, lines, buyer);
+    else fillG868PanelTest();
   } catch (e) {
     err.textContent = e.message || "Could not place the order.";
     err.classList.remove("hidden");
@@ -256,6 +290,84 @@ function showOrderDone(order, lines, buyer) {
     : "TEST ORDER — no payment was taken and no ticket was issued. This is the mechanism test only.";
   document.querySelectorAll("#showSteps [data-step]").forEach((s) => s.classList.toggle("on", s.getAttribute("data-step") === "3"));
   $("orderDone").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ── The trigger: the purchase fills the G868 flow ───────────────────
+   One call to G868's record_ticket_purchase. It issues the G868 ticket
+   code, opens the ride request with the buyer's pickup address, and
+   records the sale for the split — all in one G868 transaction, and
+   idempotent on the order reference, so a retry (or a double tap) never
+   records the sale twice. The call needs the G868 show id: when the
+   venue is not pinned yet there is no show id (seam S3), and the panel
+   says that plainly instead of pretending the link went through. */
+function g868Lines(lines) {
+  return lines.map((l) => ({
+    lane_id: l.lane.id,
+    lane_name: l.lane.name,
+    qty: l.qty,
+    price_cents: Math.round(Number(l.lane.price || 0) * 100)
+  }));
+}
+
+function showG868Panel() { $("g868Panel").classList.remove("hidden"); }
+
+function fillG868PanelTest() {
+  showG868Panel();
+  $("g868Note").textContent = "TEST ORDER — nothing was sent to G868. On a real order this panel shows your G868 code, your ride request and the sale recorded for the split.";
+}
+
+async function sendPurchaseToG868(order, lines, buyer) {
+  showG868Panel();
+  const err = $("g868Error");
+  const retry = $("g868Retry");
+  err.classList.add("hidden");
+  retry.classList.add("hidden");
+  $("g868Note").textContent = "Linking your ticket to G868…";
+  if (!show.g_event_id) {
+    // Seam S3: no events row until the venue is pinned. The ticket
+    // stands in Ticket Office and the ride buttons below still work;
+    // the G868 flow fills the moment the venue is pinned and the
+    // organiser re-links the show — the buyer does nothing.
+    $("g868Note").textContent = "Your ticket is placed, but the show's venue is not pinned in G868 yet, so the G868 code and ride request could not be opened. The ride buttons below still work — tap them to book the ride. Once the venue is pinned, the organiser links the show and this ticket joins the G868 flow.";
+    return;
+  }
+  let r;
+  try {
+    r = await g868Rpc("record_ticket_purchase", {
+      p_ticket_ref: order.ref,
+      p_show_id: show.g_event_id,
+      p_show_slug: show.show_slug || null,
+      p_lines: g868Lines(lines),
+      p_buyer_name: buyer.name,
+      p_pickup_address: buyer.pickup
+    });
+  } catch (e) {
+    $("g868Note").textContent = "";
+    err.textContent = "Your ticket is placed in Ticket Office, but the G868 link did not go through (" + (e.message || "no connection") + "). Your ride buttons below still work — tap them to book the ride.";
+    err.classList.remove("hidden");
+    retry.classList.remove("hidden");
+    retry.onclick = () => sendPurchaseToG868(order, lines, buyer);
+    return;
+  }
+  if (!r || !r.success) {
+    $("g868Note").textContent = "";
+    err.textContent = "Your ticket is placed in Ticket Office, but the G868 link did not go through (" + ((r && r.error) || "unknown reason") + "). Your ride buttons below still work — tap them to book the ride.";
+    err.classList.remove("hidden");
+    retry.classList.remove("hidden");
+    retry.onclick = () => sendPurchaseToG868(order, lines, buyer);
+    return;
+  }
+  $("g868Code").textContent = r.g868_ticket_code;
+  $("g868CodeLine").classList.remove("hidden");
+  $("g868RideLine").textContent = "Ride request open — pickup from " + buyer.pickup + ", for show time. Tap a ride button below and the G-Taxi rider app opens with the trip already filled in.";
+  $("g868RideLine").classList.remove("hidden");
+  $("g868SaleLine").textContent = "Sale recorded for the split — driver, artist, platform, promoter. The money is divided when the show's money is released after the show.";
+  $("g868SaleLine").classList.remove("hidden");
+  $("g868Note").textContent = r.reused ? "This order was already linked to G868 — same code, nothing recorded twice." : "";
+  // The bar now opens the show's ride page inside G868, with this
+  // ticket already on it.
+  const barLink = $("g868BarLink");
+  barLink.href = "https://g868.vercel.app/ride-to-event?ticket_ref=" + encodeURIComponent(order.ref) + "&show_id=" + encodeURIComponent(show.g_event_id);
 }
 
 /* ── The ride handoff ────────────────────────────────────────────────────

@@ -256,3 +256,78 @@ single charge does not exist and is not claimed.
   this PR fixes is the shape the upload must write (the table above) and
   the single read point (`loadShowRecord()`); where the upload writes the
   real record is still that worker's call.
+
+## The trigger — the purchase fills the G868 flow (8 Dec 2026)
+
+Until this trigger, the page only deep-linked the rider app: nothing on
+the G868 side ever heard about the purchase. Now the purchase is the
+trigger. One contract, both surfaces.
+
+### What the buyer sees
+
+A bar at the top of this page, before any ticket is bought: "This ticket
+is part of G868 — your ride there and back is included. Your ticket
+carries a G868 code." It links to G868 — before the order, to G868
+itself (`https://g868.vercel.app`); after the order, to the show's ride
+page inside G868 with this ticket already on it
+(`https://g868.vercel.app/ride-to-event?ticket_ref=…&show_id=…`). There
+is no separate G868 events web page: the events page inside G868 is the
+rider app, reached through that address.
+
+After a real order, a "Your G868 ticket" panel shows the G868 code
+(`G868-` + the Ticket Office order reference), the ride request opened
+with the pickup address, and the sale recorded for the split (driver,
+artist, platform, promoter). A TEST order never calls G868 and says so.
+
+### What the purchase does (show.js: sendPurchaseToG868)
+
+One call to G868's `record_ticket_purchase` (G-Taxi repo, migration
+`20261208160000_ticket_purchase_trigger.sql`), over the same public
+REST/RPC path this page already uses, against the G868 project
+(`TO_CONFIG.G868_*` in config.js — the public anon key, same as the
+seat page's). One G868 transaction, idempotent on the order reference:
+
+- the ticket is linked to its show (`resolve_ticket_event`, PR #476);
+- one sale row is recorded per lane line, for the split
+  (`record_show_ticket_sale`, PR #479);
+- the flow row is written: the G868 code, and the ride request, open,
+  carrying the pickup address.
+
+The ride itself is NOT booked by this call: a ride needs a rider
+account, and the buyer is anonymous until they open the rider app. The
+rider app books the scheduled ride from the deep link (PR #480), without
+the buyer re-typing the address. The open request is the pre-booking;
+the ride row is born when the buyer taps the ride button.
+
+If the call fails, the ticket still stands in Ticket Office and the
+ride buttons still work; the panel says so plainly and offers a retry.
+If the venue is not pinned yet there is no G868 show id (seam S3), and
+the panel says that plainly too — the flow fills once the venue is
+pinned and the show is linked.
+
+### What the organiser sees (app.js: renderG868Link)
+
+The dashboard, under the analytics for the active event, shows a
+"Linked to G868" box: which G868 show the event is linked to, how many
+purchases filled the flow and for how much, and how many rides there
+and home are booked — with one line per purchase (ticket reference,
+G868 code, tickets, total, ride there/home booked or open). It reads
+G868's `get_g868_link_for_ticket_office_event`, which returns counts
+and references only, never buyer names, addresses or phones. An
+unlinked event says so. If G868 cannot be reached, the box says so and
+the rest of the dashboard stands.
+
+### The linking step
+
+The upload (PR #478) takes no Ticket Office event id, so nothing could
+say "this G868 show is that Ticket Office event". An admin links them
+once per show with G868's `admin_link_show_to_ticket_office` (show slug
++ Ticket Office event id + slug). The dashboard read above, and the
+show record's `ticket_office_event_id`, both hang off that link.
+
+### Merge order
+
+G-Taxi: #478 (Add a show), #476 (ticket to ride), #479 (concert
+money), then the trigger migration. Ticket Office: PR #1 (this page),
+then this trigger. Neither side invents a rate: the three ticket rates
+stay Taylor's to set, and the release stays the admin screen in #479.
