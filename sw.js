@@ -1,4 +1,4 @@
-// Ticket Office service worker — caches the app shell so the app OPENS
+// G Pass service worker — caches the app shell so the app OPENS
 // offline after the first load (venue Wi-Fi is not required to open it).
 // Live data still needs a connection; sales/check-ins are never faked offline.
 const CACHE = "ticket-office-v39";
