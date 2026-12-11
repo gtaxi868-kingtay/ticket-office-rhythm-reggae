@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================================
-   TICKET OFFICE — cloud PWA client.
+   G Pass — cloud PWA client.
    Talks to Supabase ONLY through RPC functions (anon key + session token).
    No table access, no secrets on the client. Ticket codes and verify codes
    are issued and checked server-side.
@@ -201,7 +201,7 @@ function go(screen) {
 function enterApp() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.remove("hidden");
-  $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+  $("bizName").textContent = session.tenant.business_name || "G Pass";
   $("menuUser").textContent = "Signed in as " + session.member.name + " • " +
     session.member.role.charAt(0).toUpperCase() + session.member.role.slice(1);
   $("graceBanner").classList.toggle("hidden", !session.grace);
@@ -437,7 +437,7 @@ function openTicket(event, ticket) {
       <div class="t-code mono">${esc(ticket.code)}</div>
       <div class="muted">Verify code: <strong class="mono">${esc(ticket.verify_code)}</strong></div>
       <div class="muted tiny">Sold by ${esc(ticket.seller_name || "")}</div>
-      <div class="muted tiny">Powered by Ticket Office</div>
+      <div class="muted tiny">Powered by G Pass</div>
     </div>
     <div class="admit">ADMIT ONE</div>`;
   $("ticketModal").classList.remove("hidden");
@@ -708,7 +708,7 @@ function openPrintSheet() {
   const c = window.__lastCash;
   if (!c) { toast("Nothing to print yet \u2014 no sales for this event."); return; }
   const now = new Date().toLocaleString();
-  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "Ticket Office")}</h2>
+  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "G Pass")}</h2>
     <h3 style="margin:0 0 2px">Cash-up \u2014 ${esc(c.eventName)}</h3>
     <p class="muted" style="margin:0 0 14px">Printed ${esc(now)}</p>` +
     c.rows.map((x) => `<div class="breakdown-row"><span>${esc(x.seller)}<br>
@@ -1058,7 +1058,7 @@ function wire() {
     session.tenant.bank_details = $("setBank").value;
     session.tenant.card_link = $("setCardLink").value.trim();
     saveSession();
-    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+    $("bizName").textContent = session.tenant.business_name || "G Pass";
     toast("Settings saved.");
   });
 
@@ -1487,8 +1487,8 @@ function icsFor(ev, label) {
     return d + "T" + String(t.getUTCHours()).padStart(2, "0") + String(t.getUTCMinutes()).padStart(2, "0") + "00";
   };
   const endDay = end.getUTCDate() !== start.getUTCDate() ? 1 : 0;
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ticket Office//EN", "BEGIN:VEVENT",
-    "UID:" + Date.now() + "@ticketoffice", "DTSTAMP:" + stamp(start, 0),
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//G Pass//EN", "BEGIN:VEVENT",
+    "UID:" + Date.now() + "@gpass", "DTSTAMP:" + stamp(start, 0),
     "DTSTART:" + stamp(start, 0), "DTEND:" + stamp(end, endDay),
     "SUMMARY:" + String(label || ev.name || "Event").replace(/[\n,;]/g, " "),
     "LOCATION:" + String(ev.venue || "").replace(/[\n,;]/g, " "),
@@ -1665,7 +1665,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // to login if it has expired.
     $("loginScreen").classList.add("hidden");
     $("app").classList.remove("hidden");
-    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+    $("bizName").textContent = session.tenant.business_name || "G Pass";
     $("menuUser").textContent = "Signed in as " + session.member.name + " • " + session.member.role;
     $("graceBanner").classList.toggle("hidden", !session.grace);
     applyRoles();
