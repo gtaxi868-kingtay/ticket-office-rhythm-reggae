@@ -593,16 +593,30 @@ html[data-skin="noir"] #shopForm { padding-bottom: 48px; }
 .pick-meta { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
 .pick-meta svg { flex: none; }
 .pick-cta { pointer-events: none; border: none; width: 100%; padding: 11px 8px; border-radius: 999px; background: #E754B8; color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; text-align: center; margin-top: auto; }
-.stats-pill { display: flex; align-items: stretch; background: var(--card); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow); padding: 12px 4px; margin: 18px 0 12px; }
-.stats-pill .seg { flex: 1; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; }
-.stats-pill .seg + .seg { border-left: 1px solid var(--border); }
-.stats-pill .dot { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; flex: none; }
-.stats-pill .num { display: block; font-size: 16.5px; font-weight: 800; line-height: 1.05; color: var(--text); }
-.stats-pill .lab { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .search-pill { display: flex; align-items: center; gap: 9px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 6px 16px; box-shadow: var(--shadow); margin-bottom: 16px; color: var(--muted); }
 .search-pill input { flex: 1; border: none; background: none; outline: none; font: inherit; font-size: 15px; color: var(--text); padding: 9px 0; min-width: 0; box-shadow: none; }
 .search-pill input::placeholder { color: var(--muted); }
-html[data-skin="noir"] .pick-card, html[data-skin="noir"] .stats-pill, html[data-skin="noir"] .search-pill {
+
+/* ---------- G Pass welcome (11 Dec 2026): the welcome page leads with
+   the invitation, not the product name. Past events and demo stores
+   never render here; an unfinished listing shows as coming soon. ----- */
+.home-hero { text-align: center; padding: 12px 4px 4px; }
+.home-mark { width: 84px; height: auto; display: block; margin: 0 auto 10px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.18)); }
+.home-name { font-size: 30px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
+.home-name span { color: #d6336c; }
+.home-headline { font-size: 24px; line-height: 1.25; font-weight: 800; margin: 12px 0 6px; }
+.home-sub { font-size: 15px; line-height: 1.5; color: var(--muted); margin: 0 0 18px; }
+.home-section { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 2px 10px; }
+.home-note { background: #fff8e6; border: 1px solid #f0dfae; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.55; color: #6b5a1e; margin: 4px 0 20px; }
+#homeEvents.single { grid-template-columns: 1fr; }
+.pick-card.soon { cursor: default; }
+.pick-card.soon:active { transform: none; }
+.pick-coming { background: linear-gradient(135deg, #2b0a1e 0%, #d6336c 55%, #ff8a5c 100%); display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+.pick-coming-text { color: #fff; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .5px; text-transform: uppercase; }
+.pick-coming-text small { display: block; font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; opacity: .9; margin-top: 6px; }
+.pick-soon { display: block; margin-top: 10px; text-align: center; background: #f1ece5; color: #6b6259; font-size: 15px; font-weight: 700; padding: 13px; border-radius: 12px; }
+
+html[data-skin="noir"] .pick-card, html[data-skin="noir"] .search-pill {
   background: linear-gradient(165deg, rgba(255,90,50,0.30), rgba(120,60,220,0.20) 52%, rgba(255,160,60,0.13));
   background-color: rgba(10,10,15,0.40); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
   border-color: rgba(255,255,255,0.13);

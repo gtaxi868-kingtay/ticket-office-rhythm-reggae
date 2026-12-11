@@ -1231,31 +1231,54 @@ async function openHome() {
   try { r = await rpc("public_events", {}); }
   catch (e) { $("homeEvents").innerHTML = "<p class='error'>" + esc(e.message) + "</p>"; return; }
   const evs = (r && r.events) || [];
-  if (!evs.length) {
-    $("homeStats").classList.add("hidden");
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  // G Pass welcome: past events never show, and demo stores never show.
+  // An event is listed only while its date is today or later and its
+  // store is real. Records are hidden, never deleted.
+  const upcoming = evs.filter((e) => {
+    const d = new Date((e.event_date || "") + "T00:00:00");
+    if (isNaN(d) || d < today0) return false;
+    if (/^demo/i.test((e.business_name || "").trim())) return false;
+    if (/^demo-/i.test((e.slug || "").trim())) return false;
+    return true;
+  });
+  const homeSection = $("homeSection");
+  if (!upcoming.length) {
+    if (homeSection) homeSection.classList.add("hidden");
     $("homeEvents").innerHTML = "<p class='muted'>No events on sale right now — check back soon.</p>";
     return;
   }
-  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-  const inWeek = evs.filter((e) => { const dd = (new Date(e.event_date + "T00:00:00") - today0) / 864e5; return dd >= 0 && dd <= 7; }).length;
-  const soldTotal = evs.reduce((s, e) => s + (Number(e.sold) || 0), 0);
-  const dot = (bg, svg) => `<span class="dot" style="background:${bg}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg></span>`;
-  $("homeStats").innerHTML =
-    `<div class="seg">${dot("#EA0F9E", '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}<span><span class="num">${evs.length}</span><span class="lab">Events on sale</span></span></div>` +
-    `<div class="seg">${dot("#2F80ED", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
-    `<div class="seg">${dot("#F07D1A", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
-  $("homeStats").classList.remove("hidden");
-  $("homeEvents").innerHTML = evs.map((e) => `
-    <div class="pick-card" data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
-      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
+  if (homeSection) homeSection.classList.remove("hidden");
+  $("homeEvents").classList.toggle("single", upcoming.length === 1);
+  $("homeEvents").innerHTML = upcoming.map((e) => {
+    // On sale means the organiser finished the listing: a venue and a
+    // price above zero. Anything else shows as coming soon — no ticket
+    // button, no price, and the card does not open the shop.
+    const onSale = (e.venue || "").trim() !== "" && Number(e.from_price) > 0;
+    if (!onSale) {
+      return `
+    <div class="pick-card soon" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}">
+      <div class="pick-media pick-coming"><div class="pick-coming-text">${esc(e.name)}<small>${esc(fmtDate(e.event_date))}</small></div></div>
       <div class="pick-body">
-        <div class="pick-by">${esc(e.business_name)}</div>
+        <div class="pick-title">${esc(e.name)}</div>
+        <div class="pick-meta"><b>${esc(fmtDate(e.event_date))}</b></div>
+        <div class="pick-meta">Venue: still to be confirmed</div>
+        <div class="pick-meta">Tickets: price still to be confirmed</div>
+        <span class="pick-soon">Details coming soon</span>
+      </div>
+    </div>`;
+    }
+    return `
+    <div class="pick-card" data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
+      <div class="pick-media">${e.flyer_url ? `<img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
+      <div class="pick-body">
         <div class="pick-title">${esc(e.name)}</div>
         <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
         <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
         <button type="button" class="pick-cta" tabindex="-1">Get Tickets${e.from_price != null ? " · from " + money(e.from_price) : ""}</button>
       </div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
   $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
     b.addEventListener("click", () => goStore(b.dataset.store)));
   const si = $("homeSearch");
