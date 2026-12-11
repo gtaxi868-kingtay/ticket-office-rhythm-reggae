@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticket Office × Glass — clickable prototype</title>
-<meta name="description" content="Click through the Evently event-app design wearing Ticket Office's real events: splash, sign-in, verification, favourites, explore, detail, payment, e-ticket, my tickets, profile.">
+<title>G Pass × Glass — clickable prototype</title>
+<meta name="description" content="Click through the Evently event-app design wearing G Pass's real events: splash, sign-in, verification, favourites, explore, detail, payment, e-ticket, my tickets, profile.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -44,14 +44,10 @@
   h3.sec { font-size:16px; font-weight:800; margin:19px 2px 10px; }
   /* splash */
   .splash { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; }
-  .glogo { display:grid; grid-template-columns:repeat(3,14px); gap:5px; }
-  .glogo i { width:14px; height:14px; border-radius:4px; background:var(--glass2); border:1px solid var(--rim); backdrop-filter:blur(6px); animation:tilelight 2.6s ease-in-out infinite; }
-  .glogo i:nth-child(2) { animation-delay:.15s; } .glogo i:nth-child(3) { animation-delay:.3s; }
-  .glogo i:nth-child(4) { animation-delay:.45s; } .glogo i:nth-child(5) { animation-delay:.6s; background:var(--acc); border-color:var(--acc); }
-  .glogo i:nth-child(6) { animation-delay:.75s; } .glogo i:nth-child(7) { animation-delay:.9s; }
-  .glogo i:nth-child(8) { animation-delay:1.05s; } .glogo i:nth-child(9) { animation-delay:1.2s; }
-  @keyframes tilelight { 0%,100% { box-shadow:0 0 0 rgba(245,166,35,0); } 50% { box-shadow:0 0 14px rgba(245,166,35,.55); } }
-  .glogo i.m { background:rgba(255,255,255,.22); } .glogo i.d { background:rgba(255,255,255,.05); }
+  .pin-wrap { position:relative; display:flex; justify-content:center; }
+  .pin-wrap::before { content:""; position:absolute; width:280px; height:280px; top:50%; left:50%; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle, rgba(245,166,35,.30), rgba(125,82,182,.22) 55%, rgba(0,0,0,0) 68%); filter:blur(8px); pointer-events:none; }
+  .pinmark { width:168px; height:auto; position:relative; filter:drop-shadow(0 22px 30px rgba(0,0,0,.55)); animation:pinrise .9s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes pinrise { from { opacity:0; transform:translateY(14px) scale(.94); } to { opacity:1; transform:none; } }
   .splash .wm { font-weight:800; letter-spacing:.22em; font-size:15px; }
   .splash .load { color:var(--tan); font-size:13.5px; margin-top:26px; }
   .loadbar { width:170px; height:3px; border-radius:99px; background:rgba(255,255,255,.14); position:relative; margin:12px auto 0; }
@@ -62,6 +58,7 @@
   @keyframes pulse { 50% { opacity:.45; } }
   /* sign-in */
   .brand-c { text-align:center; font-weight:800; letter-spacing:.22em; font-size:14px; margin:14px 0 30px; }
+  .brand-mark { display:block; width:58px; height:auto; margin:6px auto 2px; filter:drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
   .welcome { font-size:24px; font-weight:800; line-height:1.25; }
   .welcome em { font-style:normal; color:var(--acc); }
   .wsub { color:var(--tan); font-size:13.5px; margin:7px 0 22px; }
@@ -167,7 +164,8 @@
   .ticket { background-color:rgba(255,255,255,.72); background-image:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 48%, transparent 62%); background-size:250% 100%; background-position:120% 0; backdrop-filter:blur(22px) saturate(1.35) brightness(1.06); color:#17100B; border:1px solid rgba(255,255,255,.65); border-radius:21px; padding:19px 19px 15px; margin-top:6px; box-shadow:0 34px 60px rgba(0,0,0,.55), inset 0 1px 0 #fff; position:relative; }
   .screen.on .ticket { animation:sheenbg 1.1s ease .35s 1; }
   @keyframes sheenbg { to { background-position:-120% 0; } }
-  .ticket h4 { margin:0 0 13px; font-size:18px; font-weight:800; line-height:1.25; }
+  .ticket h4 { margin:0 0 13px; padding-right:42px; font-size:18px; font-weight:800; line-height:1.25; }
+  .tmark { position:absolute; top:14px; right:15px; width:34px; height:auto; filter:drop-shadow(0 3px 6px rgba(0,0,0,.28)); }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:11px 13px; }
   .cell .lab { font-size:10.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
   .cell .val { color:#4c423a; font-size:13px; margin-top:2px; }
@@ -175,9 +173,10 @@
   .perf { position:relative; border-top:2px dashed rgba(23,16,11,.28); margin:15px -19px 13px; }
   .perf::before, .perf::after { content:""; position:absolute; top:-11px; width:22px; height:22px; border-radius:50%; background:#170D07; box-shadow:inset 0 0 6px rgba(0,0,0,.6); }
   .perf::before { left:-30px; } .perf::after { right:-30px; }
-  .barcode { height:54px; border-radius:4px; position:relative; overflow:hidden; background:repeating-linear-gradient(90deg,#17100B 0 2px,transparent 2px 5px,#17100B 5px 9px,transparent 9px 11px,#17100B 11px 12px,transparent 12px 16px,#17100B 16px 19px,transparent 19px 21px,#17100B 21px 22px,transparent 22px 27px,#17100B 27px 30px,transparent 30px 32px); }
-  .barcode::after { content:""; position:absolute; top:0; bottom:0; width:34px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent); animation:scan 2.8s ease-in-out infinite; }
-  @keyframes scan { 0%,100% { left:-40px; } 55% { left:105%; } }
+  .qrwrap { display:flex; flex-direction:column; align-items:center; gap:7px; }
+  .qrbox { background:#fff; border-radius:12px; padding:9px; box-shadow:0 2px 10px rgba(0,0,0,.14); }
+  .qrbox img { display:block; width:132px; height:132px; }
+  .qrscan { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#6a6a6a; }
   .code { text-align:center; font-weight:800; letter-spacing:.28em; margin-top:8px; font-size:13.5px; }
   .user-row { margin-top:15px; background:rgba(20,11,6,.5); backdrop-filter:blur(18px); border:1px solid var(--rim); border-radius:16px; padding:11px 13px; display:flex; align-items:center; gap:11px; cursor:pointer; }
   .user-row .av { width:37px; height:37px; border-radius:12px; background:#fff; color:#140B06; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; }
@@ -200,7 +199,7 @@
   .acts .exp { border:1.5px solid rgba(255,255,255,.18); color:#C08A6B; background:transparent; }
   /* profile */
   .banner { position:relative; height:92px; border-radius:18px; overflow:hidden; background:linear-gradient(130deg,#3A1D08 0%,var(--acc) 120%); border:1px solid var(--rim); }
-  .banner::after { content:"TICKET OFFICE"; position:absolute; right:14px; bottom:10px; font-size:10px; font-weight:800; letter-spacing:.22em; color:rgba(255,255,255,.6); }
+  .banner::after { content:"G PASS"; position:absolute; right:14px; bottom:10px; font-size:10px; font-weight:800; letter-spacing:.22em; color:rgba(255,255,255,.6); }
   .avatar { width:64px; height:64px; border-radius:18px; background:#fff; color:#140B06; font-size:24px; font-weight:800; display:flex; align-items:center; justify-content:center; margin:-30px 0 0 14px; position:relative; border:3px solid #160D07; }
   .pname { font-size:19px; font-weight:800; margin:9px 0 0 14px; }
   .pjoin { color:var(--tan); font-size:12px; margin:2px 0 0 14px; }
@@ -214,9 +213,9 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="kick">Clickable prototype · the glass edition</div>
+  <div class="kick">Clickable prototype · G Pass, the glass edition</div>
   <h1>Same layout. Made of glass.</h1>
-  <p class="sub">The Evently journey you approved, re-skinned in Dribbble's best glassmorphism language for event apps — SM Rubel's dark frosted glass over warm colour, Sheikh Elias's lighter frost, one amber accent, white pills doing the work. No green flood. Prefer the original? The <a href="app.html">green edition</a> is untouched.</p>
+  <p class="sub">The Evently journey you approved, re-skinned in Dribbble's best glassmorphism language for event apps — SM Rubel's dark frosted glass over warm colour, Sheikh Elias's lighter frost, one amber accent, white pills doing the work. No green flood. Prefer the original? The <a href="app.html">green edition</a> is untouched. Both editions now wear the G Pass brand.</p>
   <div class="journey" id="journey">
     <span data-j="splash">01 Splash</span><span data-j="signin">02 Sign in</span><span data-j="verify">03 Verify</span><span data-j="pick">04 Favourites</span><span data-j="explore">05 Explore</span><span data-j="detail">06 Detail</span><span data-j="pay">07 Payment</span><span data-j="ticket">08 E-Ticket</span><span data-j="tickets">09 My Tickets</span><span data-j="profile">10 Profile</span>
   </div>
@@ -224,15 +223,16 @@
   <div class="phone"><div class="island"></div><div class="viewport">
 
     <section class="screen on" id="s-splash" data-go="signin"><div class="splash">
-      <div class="glogo"><i></i><i class="m"></i><i></i><i class="m"></i><i></i><i class="d"></i><i></i><i class="d"></i><i class="m"></i></div>
-      <div class="wm">TICKET OFFICE</div>
+      <div class="pin-wrap"><img class="pinmark" src="https://g868.vercel.app/logo-mark.png" alt="G Pass"></div>
+      <div class="wm">G PASS</div>
       <div><div class="load">Selecting best events for you</div><div class="loadbar"><i></i><b></b></div></div>
       <div class="tap-hint">Tap to enter</div>
     </div></section>
 
     <section class="screen" id="s-signin">
-      <div class="brand-c">TICKET OFFICE</div>
-      <div class="welcome">Welcome to<br><em>Ticket Office</em></div>
+      <img class="brand-mark" src="https://g868.vercel.app/logo-mark.png" alt="G Pass">
+      <div class="brand-c">G PASS</div>
+      <div class="welcome">Welcome to<br><em>G Pass</em></div>
       <p class="wsub">All your needs for event experience.</p>
       <div class="flab">Email or phone number</div><div class="field">Your email or phone number</div>
       <div class="flab">Password</div><div class="field">Your password</div>
@@ -322,6 +322,7 @@
     <section class="screen green" id="s-ticket">
       <div class="p-head"><button class="icon-btn" type="button" data-go="explore"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="p-title">Your E-Ticket</div><span style="width:33px"></span></div>
       <div class="ticket rise" style="--d:.05s">
+        <img class="tmark" src="https://g868.vercel.app/logo-mark.png" alt="G Pass">
         <h4>Rhythm &amp; Reggae — R&amp;B and Reggae Fundraiser</h4>
         <div class="grid2">
           <div class="cell"><div class="lab">Date</div><div class="val">Saturday, 28 Nov 2026</div></div>
@@ -331,7 +332,7 @@
           <div class="cell full"><div class="lab">Place</div><div class="val">Camp Ogden</div></div>
         </div>
         <div class="perf"></div>
-        <div class="barcode"></div>
+        <div class="qrwrap"><div class="qrbox"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAEsCAIAAAD2HxkiAAAEt0lEQVR4nO3d0Y0bMRAFQctw/inLGRg8mJielaoCkHVaN/jzwH293+9fQOd3/QXg24kQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGIihJgIISZCiIkQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGIihNifWx/0er1ufdTj3Lq79eQ3PPm3bj2LyX/riW49dychxEQIMRFCTIQQEyHERAgxEUJMhBATIcRECDERQuzadvTEra3dpFvbSBvLZ5l8Xk5CiIkQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGIihNjodvTE5GZvctO47b7QbT71uZ9wEkJMhBATIcRECDERQkyEEBMhxEQIMRFCTIQQEyHE1m1H+X8nO8xt+8lv5iSEmAghJkKIiRBiIoSYCCEmQoiJEGIihJgIISZCiNmODrl1r+atXah96R5OQoiJEGIihJgIISZCiIkQYiKEmAghJkKIiRBiIoTYuu3op+4VJ99Z/0Sf+txPOAkhJkKIiRBiIoSYCCEmQoiJEGIihJgIISZCiIkQYqPb0W/eRk7eF7rNE7/zJCchxEQIMRFCTIQQEyHERAgxEUJMhBATIcRECDERQuz1zfc9brNtX+r/xgwnIcRECDERQkyEEBMhxEQIMRFCTIQQEyHERAgxEULs2r2jk7vHJ37ONtu+8+TvvO2ZOgkhJkKIiRBiIoSYCCEmQoiJEGIihJgIISZCiIkQYtfuHZ2863Lb9u/E5HvbJ//2Jz73bfeyOgkhJkKIiRBiIoSYCCEmQoiJEGIihJgIISZCiIkQYqPvrN+2M5y07c7MbfvbT/27TjgJISZCiIkQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGLX3ll/YnKzt20f+M1b1hPbntckJyHERAgxEUJMhBATIcRECDERQkyEEBMhxEQIMRFC7Np2dNs2ctLJ7nHbNnLyfs5t94Vuu5vUSQgxEUJMhBATIcRECDERQkyEEBMhxEQIMRFCTIQQG31n/TebfCf7ick95+SueNtO9YSTEGIihJgIISZCiIkQYiKEmAghJkKIiRBiIoSYCCHm3tELbt07+sTfcNu+9Im/oZMQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGIihJgIIXZtO3riiXecPvHOzBNPvL/0hO0o8GMihJgIISZCiIkQYiKEmAghJkKIiRBiIoSYCCE2uh09sW2recu2TeOtzefkvaPbntet7+MkhJgIISZCiIkQYiKEmAghJkKIiRBiIoSYCCEmQoit245+qifeubptXzpp8vs4CSEmQoiJEGIihJgIISZCiIkQYiKEmAghJkKIiRBitqNDJt8Rf+LWnvOJ75rfdg+qkxBiIoSYCCEmQoiJEGIihJgIISZCiIkQYiKEmAghtm47uu3+yVtsPv9t2/voJzkJISZCiIkQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGKj29Ftm71J2zaWk/dqTt7zOfk5tzgJISZCiIkQYiKEmAghJkKIiRBiIoSYCCEmQoiJEGKvT73nE57CSQgxEUJMhBATIcRECDERQkyEEBMhxEQIMRFCTIQQEyHERAgxEUJMhBATIcRECDERQkyEEBMhxEQIMRFCTIQQ+wvv7hBptpIzTwAAAABJRU5ErkJggg==" alt="Ticket QR code RR26-0001"></div><div class="qrscan">Scan at the door</div></div>
         <div class="code">RR26-0001</div>
       </div>
       <div class="user-row rise" style="--d:.18s" data-go="profile"><span class="av">T</span><span><span class="nm">Taylor (Demo)</span><br><span class="ref">EVT · RR26-0001 · 1 ticket</span></span><span class="ch">›</span></div>
@@ -364,7 +365,7 @@
     </section>
 
   </div></div>
-  <p class="foot">Prototype only — taps move you around; nothing is saved and no payment is taken.<br>Layout: Evently by Kitani Studio · Glass language: SM Rubel (Dribbble's top glass event app) with Sheikh Elias's frost · <a href="app.html">the green edition</a> · <a href="./">the gallery</a></p>
+  <p class="foot">Prototype only — taps move you around; nothing is saved and no payment is taken.<br>Brand: G Pass — the crystal pin-G is the owner's own mark · Layout: Evently by Kitani Studio · Glass language: SM Rubel (Dribbble's top glass event app) with Sheikh Elias's frost · <a href="app.html">the green edition</a> · <a href="./">the gallery</a></p>
 </div>
 <script src="../config.js"></script>
 <script>
