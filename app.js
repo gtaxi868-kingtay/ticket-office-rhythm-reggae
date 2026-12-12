@@ -1256,9 +1256,16 @@ async function openHome() {
     // button, no price, and the card does not open the shop.
     const onSale = (e.venue || "").trim() !== "" && Number(e.from_price) > 0;
     if (!onSale) {
+      // The art they put out IS the event: an unfinished listing still
+      // shows its own flyer, whole, never cropped — the words sit below
+      // the poster, never on it. No flyer yet means a plain "poster
+      // coming soon" panel, never a fake gradient or stock art.
+      const soonMedia = e.flyer_url
+        ? `<div class="pick-media pick-flyer-media"><img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer"></div>`
+        : `<div class="pick-media pick-noflyer"><div class="pick-noflyer-text">${esc(e.name)}<small>Poster coming soon</small></div></div>`;
       return `
     <div class="pick-card soon" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}">
-      <div class="pick-media pick-coming"><div class="pick-coming-text">${esc(e.name)}<small>${esc(fmtDate(e.event_date))}</small></div></div>
+      ${soonMedia}
       <div class="pick-body">
         <div class="pick-title">${esc(e.name)}</div>
         <div class="pick-meta"><b>${esc(fmtDate(e.event_date))}</b></div>

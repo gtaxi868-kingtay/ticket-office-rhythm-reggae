@@ -601,7 +601,16 @@ html[data-skin="noir"] #shopForm { padding-bottom: 48px; }
    the invitation, not the product name. Past events and demo stores
    never render here; an unfinished listing shows as coming soon. ----- */
 .home-hero { text-align: center; padding: 12px 4px 4px; }
-.home-mark { width: 84px; height: auto; display: block; margin: 0 auto 10px; filter: drop-shadow(0 8px 16px rgba(0,0,0,.18)); }
+/* The crystal pin-G, as in the templates: large and central, glow behind
+   it, drop shadow under it — the real logo-mark.png, never redrawn. */
+.pin-wrap { position: relative; display: flex; justify-content: center; }
+.pin-wrap::before { content: ""; position: absolute; width: 280px; height: 280px; top: 50%; left: 50%; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(circle, rgba(234,15,158,.30), rgba(0,0,0,0) 68%); filter: blur(8px); pointer-events: none; }
+.home-mark { width: 168px; height: auto; position: relative; display: block; margin: 0 auto 10px; filter: drop-shadow(0 22px 30px rgba(0,0,0,.55)); animation: pinrise .9s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes pinrise { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
+/* Real crystal mark on sign-in and in the app header — replaces the old
+   CSS-drawn ticket shape (.brand-mark), which was never the logo. */
+.brand-mark-img { display: block; width: 58px; height: auto; margin: 6px auto 2px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+.brand-mark-img.small { width: 40px; height: auto; margin: 0; }
 .home-name { font-size: 30px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
 .home-name span { color: #d6336c; }
 .home-headline { font-size: 24px; line-height: 1.25; font-weight: 800; margin: 12px 0 6px; }
@@ -611,9 +620,16 @@ html[data-skin="noir"] #shopForm { padding-bottom: 48px; }
 #homeEvents.single { grid-template-columns: 1fr; }
 .pick-card.soon { cursor: default; }
 .pick-card.soon:active { transform: none; }
-.pick-coming { background: linear-gradient(135deg, #2b0a1e 0%, #d6336c 55%, #ff8a5c 100%); display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; }
-.pick-coming-text { color: #fff; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .5px; text-transform: uppercase; }
-.pick-coming-text small { display: block; font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; opacity: .9; margin-top: 6px; }
+/* A coming-soon card is still the event's own poster, shown whole in a
+   taller box so it reads — the flyer art, not a gradient pretending to
+   be art. The blurred copy behind it is the flyer itself, as on the
+   on-sale and shop cards. */
+.pick-card.soon .pick-media { height: 300px; }
+/* No flyer yet: a flat, plain panel that says so. Never a gradient,
+   never stock art — the panel is a placeholder, not the event. */
+.pick-noflyer { background: #1a141f; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; }
+.pick-noflyer-text { color: #fff; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: .5px; text-transform: uppercase; }
+.pick-noflyer-text small { display: block; font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; opacity: .9; margin-top: 6px; }
 .pick-soon { display: block; margin-top: 10px; text-align: center; background: #f1ece5; color: #6b6259; font-size: 15px; font-weight: 700; padding: 13px; border-radius: 12px; }
 
 html[data-skin="noir"] .pick-card, html[data-skin="noir"] .search-pill {
