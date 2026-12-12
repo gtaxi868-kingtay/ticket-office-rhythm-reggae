@@ -116,6 +116,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--violet); }
 }
 .btn.primary { background: var(--grad); color: #fff; box-shadow: 0 10px 24px rgba(99, 73, 237, 0.28); }
 .btn.big { width: 100%; padding: 15px; font-size: 16.5px; }
+/* Anchors ignore width:100% while display:inline — without this, #shopWa
+   and #shopCardBtn (both <a class="btn big">) size to content and overlap
+   the buttons around them on the order confirmation. */
+#shopWa, #shopCardBtn { display: block; }
 .btn.small { padding: 8px 14px; font-size: 13.5px; margin: 0; }
 .btn.ghost { background: transparent; color: var(--muted); width: 100%; }
 .btn.linklike { background: transparent; color: var(--violet); width: 100%; font-weight: 600; }
@@ -256,6 +260,8 @@ input[type="file"]::file-selector-button {
 .shop-entry { margin-top: 18px; text-align: left; }
 .bank-box { white-space: pre-wrap; word-break: break-word; background: #F2F5FB; border: 1px solid #E3E8F4;
   border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 14.5px; margin: 8px 0; }
+.bank-due { font-weight: 700; margin: 8px 0 0; }
+#shopBankApp { display: block; width: 100%; margin-top: 8px; }
 .order-row { border: 1px solid #E3E8F4; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
 .order-row .row-between { align-items: flex-start; }
 .event-card { background: #fff; border: 1px solid #E3E8F4; border-radius: 20px; padding: 14px; margin-bottom: 14px; text-align: left; }
@@ -624,3 +630,234 @@ html[data-skin="candy"] .btn.primary { background: #EA0F9E; box-shadow: 0 10px 2
 html[data-skin="candy"] .steps-bar span.on { background: #EA0F9E; color: #fff; border-color: transparent; }
 html[data-skin="candy"] .steps-bar span.on b { background: rgba(255,255,255,.25); color: #fff; }
 html[data-skin="candy"] .chip.on { background: #EA0F9E; border-color: transparent; color: #fff; }
+
+/* ================================================================
+   PUBLIC HOME — swipeable deck + search panel (Zee Palm reel feel,
+   12 Dec 2026). Slow, calm, springy: one thing moves, everything
+   else stays nailed down. All colours are variables, so every skin
+   and night mode render this in their own language.
+   ================================================================ */
+.home-wrap { position: relative; }
+.home-menu-btn { position: absolute; top: 0; right: 0; z-index: 5; }
+.home-menu { position: absolute; top: 54px; right: 0; left: auto; }
+
+/* ---- the deck: one featured card, neighbours peek, dots below ---- */
+.home-deck { margin: 0 -16px 6px; overflow: hidden; }
+.deck-track {
+  display: flex; gap: 12px; padding: 4px 16px 10px;
+  will-change: transform; touch-action: pan-y; cursor: grab;
+}
+.deck-track:active { cursor: grabbing; }
+.deck-card { flex: 0 0 86%; user-select: none; -webkit-user-select: none; }
+.deck-card img { -webkit-user-drag: none; pointer-events: none; }
+.deck-card .pick-media { height: 200px; }
+.deck-card .pick-flyer, .deck-card .pick-ambient { transition: filter .18s ease, transform .18s ease; }
+.deck-card .pick-body { transition: opacity .18s ease; }
+/* travelling: the flyer smears sideways and the info blanks; on landing
+   the info comes back (the JS holds .travelling ~140ms past the settle). */
+.home-deck.travelling .deck-card .pick-flyer { filter: url(#deckHBlur); transform: scaleX(1.04); }
+.home-deck.travelling .deck-card .pick-ambient { filter: url(#deckHBlur); transform: scale(1.3) scaleX(1.04); }
+.home-deck.travelling .deck-card .pick-body { opacity: 0; }
+.deck-dots { display: flex; gap: 6px; justify-content: center; padding: 2px 0 6px; }
+.deck-dots span { width: 8px; height: 8px; border-radius: 999px; background: #CBD3EA; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .3s ease; }
+.deck-dots span.on { background: var(--violet); }
+
+/* ---- the search panel: the pill lerps into pale glass ---- */
+.search-panel {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: calc(14px + var(--safe-top)) 16px 16px;
+  background: rgba(252, 238, 246, 0.55);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+.search-panel-sheet {
+  width: 100%; max-width: 528px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(31, 41, 84, 0.22);
+  padding: 8px 10px 12px;
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+  will-change: transform;
+}
+.search-panel-bar { position: relative; display: flex; align-items: center; gap: 9px; padding: 4px 8px; color: var(--muted); }
+.search-panel-bar input {
+  flex: 1; border: none; background: none; outline: none;
+  font: inherit; font-size: 17px; color: var(--text);
+  padding: 10px 34px 10px 0; min-width: 0; box-shadow: none;
+}
+.search-hint {
+  position: absolute; left: 35px; top: 50%; transform: translateY(-50%);
+  font-size: 17px; color: var(--muted); pointer-events: none;
+  white-space: nowrap; overflow: hidden; max-width: calc(100% - 90px);
+}
+.search-hint::after {
+  content: ""; display: inline-block; width: 2px; height: 1.05em;
+  margin-left: 2px; vertical-align: text-bottom; background: var(--violet);
+  animation: search-caret-blink 1s steps(1) infinite;
+}
+@keyframes search-caret-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+.search-panel-bar.has-text .search-hint { opacity: 0; }
+.search-close {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; border-radius: 50%; border: none;
+  background: var(--border); color: var(--muted);
+  font-size: 20px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.search-suggest { padding: 4px 4px 2px; }
+.suggest-row {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  text-align: left; background: none; border: none; border-top: 1px solid var(--border);
+  padding: 12px 8px; font: inherit; color: var(--text); cursor: pointer;
+  animation: suggest-in .45s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.suggest-row:active { background: var(--border); }
+.suggest-kind { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--violet); flex: none; width: 74px; }
+.suggest-label { font-weight: 700; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest-sub { margin-left: auto; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.suggest-empty { padding: 12px 8px 6px; }
+@keyframes suggest-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .search-panel-sheet { transition: none; }
+  .suggest-row { animation: none; }
+  .search-hint::after { animation: none; }
+}
+
+/* ================================================================
+   BUYER-SHOP POLISH (12 Dec 2026) — Zee Palm reel feel on the shop:
+   ticket rows as Nutrivo-level product cards, a detail sheet that
+   grows out of the tapped card with sections cascading in staggered,
+   and the Reserve shrink-to-spinner-to-tick on Place order.
+   Everything is variable-driven: Candy speaks in its own pink-lilac
+   and magenta, every other skin and night mode in theirs.
+   ================================================================ */
+
+/* ---- ticket rows as product cards ---- */
+#shopTypes .type-row, #shopAddons .type-row {
+  align-items: center; gap: 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+  box-shadow: var(--shadow); padding: 14px 16px; margin: 0 0 12px;
+  cursor: pointer; text-align: left;
+  transition: transform .18s ease, box-shadow .3s ease, border-color .2s ease, background-color .3s ease;
+}
+#shopTypes .type-row:active, #shopAddons .type-row:active { transform: scale(.985); }
+#shopTypes .type-row.has-qty, #shopAddons .type-row.has-qty {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 1px var(--violet), var(--shadow);
+}
+.type-tile {
+  width: 48px; height: 48px; border-radius: 17px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grad); color: #fff; font-size: 22px; font-weight: 800;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--violet) 35%, transparent);
+}
+#shopTypes .type-info, #shopAddons .type-info { flex: 1; min-width: 0; }
+#shopTypes .type-info strong, #shopAddons .type-info strong { font-size: 17px; }
+.type-price-row { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+.type-price { font-size: 17px; font-weight: 800; color: var(--violet); }
+.type-per { font-size: 12.5px; }
+/* the quantity control is a white pill riding the card */
+.type-row .stepper {
+  background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px; gap: 2px; flex: none;
+}
+.type-row .step-btn { width: 36px; height: 36px; }
+html[data-skin="candy"] #shopTypes .type-row.has-qty,
+html[data-skin="candy"] #shopAddons .type-row.has-qty { background: #FDF5FA; }
+
+/* ---- ticket detail sheet: grows out of the card, sections cascade ---- */
+.type-sheet {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.type-sheet-backdrop { position: absolute; inset: 0; background: rgba(16, 20, 40, 0.45); }
+.type-sheet-card {
+  position: relative; width: 100%; max-width: 560px; max-height: 86dvh; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: 28px 28px 0 0;
+  padding: 10px 20px calc(20px + var(--safe-bottom));
+  box-shadow: 0 -12px 48px rgba(31, 41, 84, 0.25);
+  transform: translateY(102%) scale(.96);
+  transform-origin: 50% 100%;
+  transition: transform .55s cubic-bezier(.22, 1, .36, 1);
+}
+.type-sheet-card.is-open { transform: translateY(0) scale(1); }
+.type-sheet-grip { width: 40px; height: 4px; border-radius: 999px; background: var(--border); margin: 2px auto 16px; }
+/* sections arrive staggered: title/price, then details, then quantity, then Done */
+.ts-sec { opacity: 0; transform: translateY(10px); transition: opacity .45s ease, transform .5s cubic-bezier(.22, 1, .36, 1); transition-delay: calc(120ms + var(--i, 0) * 90ms); }
+.type-sheet-card.is-open .ts-sec { opacity: 1; transform: translateY(0); }
+.ts-head { display: flex; gap: 14px; align-items: center; }
+.ts-tile {
+  width: 58px; height: 58px; border-radius: 20px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grad); color: #fff; font-size: 26px; font-weight: 800;
+}
+.ts-head-main { min-width: 0; text-align: left; }
+.ts-head-main h3 { margin: 0; font-size: 21px; }
+.ts-price { font-size: 22px; font-weight: 800; color: var(--violet); }
+.ts-per { font-size: 13px; }
+.ts-meta { padding: 13px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-top: 14px; text-align: left; }
+.ts-event { font-weight: 800; font-size: 16px; }
+.ts-when, .ts-where { font-size: 14px; margin-top: 2px; }
+.ts-qty { padding-top: 14px; text-align: left; }
+.ts-qty-label { font-size: 13.5px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+.ts-stepper { justify-content: flex-start; }
+.ts-stepper .step-qty { font-size: 20px; min-width: 30px; }
+.ts-line { margin-top: 10px; font-size: 14px; }
+.ts-done { margin-top: 16px; }
+html[data-skin="noir"] .type-sheet-card {
+  background: linear-gradient(165deg, rgba(255,90,50,0.30), rgba(120,60,220,0.20) 52%, rgba(255,160,60,0.13));
+  background-color: rgba(10,10,15,0.40);
+  backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  border: 1px solid rgba(255,255,255,0.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 18px 40px rgba(0,0,0,0.45);
+}
+
+/* ---- Place order: Reserve pattern — wide button shrinks to a small
+   glass pill with a spinner, then a tick, before the confirmation. ---- */
+#shopForm button[type="submit"] {
+  transition: width .45s cubic-bezier(.22, 1, .36, 1), border-radius .45s cubic-bezier(.22, 1, .36, 1),
+    background-color .3s ease, box-shadow .3s ease, transform .1s ease, opacity .3s ease;
+}
+#shopForm button[type="submit"].is-working,
+#shopForm button[type="submit"].is-done {
+  position: relative; display: block; width: 46px; height: 46px; padding: 0;
+  margin-left: auto; margin-right: auto;
+  border-radius: 999px; overflow: hidden; white-space: nowrap; color: transparent;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(31, 41, 84, 0.18);
+}
+#shopForm button[type="submit"].is-working[disabled],
+#shopForm button[type="submit"].is-done[disabled] { opacity: 1; }
+#shopForm button[type="submit"].is-working::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px;
+  margin: -11px 0 0 -11px; border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--violet) 25%, transparent);
+  border-top-color: var(--violet);
+  animation: shop-submit-spin .8s linear infinite;
+}
+#shopForm button[type="submit"].is-done::after {
+  content: "✓"; position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 23px; font-weight: 800; color: var(--violet);
+  animation: shop-submit-tick .35s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+@keyframes shop-submit-spin { to { transform: rotate(360deg); } }
+@keyframes shop-submit-tick {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+/* the form fades out under the tick instead of vanishing */
+#shopForm.shop-form-leaving {
+  opacity: 0; transform: translateY(8px); pointer-events: none;
+  transition: opacity .45s ease, transform .45s cubic-bezier(.22, 1, .36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .type-sheet-card { transition: none; }
+  .ts-sec { transition: none; opacity: 1; transform: none; }
+  #shopForm button[type="submit"] { transition: none; }
+  #shopForm.shop-form-leaving { transition: none; }
+}
