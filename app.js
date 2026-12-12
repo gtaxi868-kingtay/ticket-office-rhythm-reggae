@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================================
-   G Pass — cloud PWA client.
+   TICKET OFFICE — cloud PWA client.
    Talks to Supabase ONLY through RPC functions (anon key + session token).
    No table access, no secrets on the client. Ticket codes and verify codes
    are issued and checked server-side.
@@ -201,7 +201,7 @@ function go(screen) {
 function enterApp() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.remove("hidden");
-  $("bizName").textContent = session.tenant.business_name || "G Pass";
+  $("bizName").textContent = session.tenant.business_name || "Ticket Office";
   $("menuUser").textContent = "Signed in as " + session.member.name + " • " +
     session.member.role.charAt(0).toUpperCase() + session.member.role.slice(1);
   $("graceBanner").classList.toggle("hidden", !session.grace);
@@ -437,7 +437,7 @@ function openTicket(event, ticket) {
       <div class="t-code mono">${esc(ticket.code)}</div>
       <div class="muted">Verify code: <strong class="mono">${esc(ticket.verify_code)}</strong></div>
       <div class="muted tiny">Sold by ${esc(ticket.seller_name || "")}</div>
-      <div class="muted tiny">Powered by G Pass</div>
+      <div class="muted tiny">Powered by Ticket Office</div>
     </div>
     <div class="admit">ADMIT ONE</div>`;
   $("ticketModal").classList.remove("hidden");
@@ -708,7 +708,7 @@ function openPrintSheet() {
   const c = window.__lastCash;
   if (!c) { toast("Nothing to print yet \u2014 no sales for this event."); return; }
   const now = new Date().toLocaleString();
-  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "G Pass")}</h2>
+  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "Ticket Office")}</h2>
     <h3 style="margin:0 0 2px">Cash-up \u2014 ${esc(c.eventName)}</h3>
     <p class="muted" style="margin:0 0 14px">Printed ${esc(now)}</p>` +
     c.rows.map((x) => `<div class="breakdown-row"><span>${esc(x.seller)}<br>
@@ -962,6 +962,8 @@ async function renderAudit() {
 
 /* ---------------- wiring ---------------- */
 function wire() {
+  wireHomeMenu();
+  wireHomeSearch();
   $("pinGo").addEventListener("click", doLogin);
   $("pinInput").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
   $("pinBack").addEventListener("click", () => { $("pinBox").classList.add("hidden"); });
@@ -1058,7 +1060,7 @@ function wire() {
     session.tenant.bank_details = $("setBank").value;
     session.tenant.card_link = $("setCardLink").value.trim();
     saveSession();
-    $("bizName").textContent = session.tenant.business_name || "G Pass";
+    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
     toast("Settings saved.");
   });
 
@@ -1097,11 +1099,24 @@ function wire() {
     else { $("loginScreen").classList.remove("hidden"); bootLogin(); }
   });
   $("shopForm").addEventListener("submit", submitShopOrder);
+  // Ticket detail sheet: backdrop + Done close it; its stepper is the cart.
+  document.querySelectorAll("[data-close-type-sheet]").forEach((el) => el.addEventListener("click", closeShopTypeSheet));
+  const tsMinus = $("shopTypeSheetMinus"), tsPlus = $("shopTypeSheetPlus");
+  if (tsMinus) tsMinus.addEventListener("click", () => setShopTypeSheetQty(-1));
+  if (tsPlus) tsPlus.addEventListener("click", () => setShopTypeSheetQty(1));
   $("shopCalBtn").addEventListener("click", () => { if (lastShopOrder) icsFor(lastShopOrder.event); });
   $("shopAgain").addEventListener("click", () => { $("shopDone").classList.add("hidden"); openShop(); });
   $("shopCopyBank").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("shopBank").textContent); toast("Bank details copied."); }
     catch (e) { toast("Copy failed — long-press the bank details to copy them."); }
+  });
+  $("shopBankApp").addEventListener("click", () => {
+    /* Best-effort: copy the transfer details first, then the link opens the
+       store page (which shows "Open" when the banking app is installed). */
+    try {
+      if (lastShopBankCopy && navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(lastShopBankCopy).catch(() => {});
+    } catch (e) { /* best-effort only */ }
   });
   $("shopLinkCopy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(shopUrl()); toast("Shop link copied."); }
@@ -1226,70 +1241,403 @@ async function openHome() {
   $("shopScreen").classList.add("hidden");
   $("homeScreen").classList.remove("hidden");
   applySkin("candy");
+  $("homeDeck").classList.add("hidden");
   $("homeEvents").innerHTML = "<p class='muted'>Loading events…</p>";
   let r;
   try { r = await rpc("public_events", {}); }
   catch (e) { $("homeEvents").innerHTML = "<p class='error'>" + esc(e.message) + "</p>"; return; }
   const evs = (r && r.events) || [];
-  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-  // G Pass welcome: past events never show, and demo stores never show.
-  // An event is listed only while its date is today or later and its
-  // store is real. Records are hidden, never deleted.
-  const upcoming = evs.filter((e) => {
-    const d = new Date((e.event_date || "") + "T00:00:00");
-    if (isNaN(d) || d < today0) return false;
-    if (/^demo/i.test((e.business_name || "").trim())) return false;
-    if (/^demo-/i.test((e.slug || "").trim())) return false;
-    return true;
-  });
-  const homeSection = $("homeSection");
-  if (!upcoming.length) {
-    if (homeSection) homeSection.classList.add("hidden");
+  homeEventsList = evs;
+  if (!evs.length) {
+    $("homeStats").classList.add("hidden");
     $("homeEvents").innerHTML = "<p class='muted'>No events on sale right now — check back soon.</p>";
     return;
   }
-  if (homeSection) homeSection.classList.remove("hidden");
-  $("homeEvents").classList.toggle("single", upcoming.length === 1);
-  $("homeEvents").innerHTML = upcoming.map((e) => {
-    // On sale means the organiser finished the listing: a venue and a
-    // price above zero. Anything else shows as coming soon — no ticket
-    // button, no price, and the card does not open the shop.
-    const onSale = (e.venue || "").trim() !== "" && Number(e.from_price) > 0;
-    if (!onSale) {
-      // The art they put out IS the event: an unfinished listing still
-      // shows its own flyer, whole, never cropped — the words sit below
-      // the poster, never on it. No flyer yet means a plain "poster
-      // coming soon" panel, never a fake gradient or stock art.
-      const soonMedia = e.flyer_url
-        ? `<div class="pick-media pick-flyer-media"><img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer"></div>`
-        : `<div class="pick-media pick-noflyer"><div class="pick-noflyer-text">${esc(e.name)}<small>Poster coming soon</small></div></div>`;
-      return `
-    <div class="pick-card soon" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}">
-      ${soonMedia}
-      <div class="pick-body">
-        <div class="pick-title">${esc(e.name)}</div>
-        <div class="pick-meta"><b>${esc(fmtDate(e.event_date))}</b></div>
-        <div class="pick-meta">Venue: still to be confirmed</div>
-        <div class="pick-meta">Tickets: price still to be confirmed</div>
-        <span class="pick-soon">Details coming soon</span>
-      </div>
-    </div>`;
-    }
-    return `
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const inWeek = evs.filter((e) => { const dd = (new Date(e.event_date + "T00:00:00") - today0) / 864e5; return dd >= 0 && dd <= 7; }).length;
+  const soldTotal = evs.reduce((s, e) => s + (Number(e.sold) || 0), 0);
+  const dot = (bg, svg) => `<span class="dot" style="background:${bg}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg></span>`;
+  $("homeStats").innerHTML =
+    `<div class="seg">${dot("#EA0F9E", '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}<span><span class="num">${evs.length}</span><span class="lab">Events on sale</span></span></div>` +
+    `<div class="seg">${dot("#2F80ED", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
+    `<div class="seg">${dot("#F07D1A", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
+  $("homeStats").classList.remove("hidden");
+  $("homeEvents").innerHTML = evs.map((e) => `
     <div class="pick-card" data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
-      <div class="pick-media">${e.flyer_url ? `<img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
+      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
       <div class="pick-body">
+        <div class="pick-by">${esc(e.business_name)}</div>
+        <div class="pick-title">${esc(e.name)}</div>
+        <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
+        <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
+        <button type="button" class="pick-cta" tabindex="-1">Get Tickets${e.from_price != null ? " · from " + money(e.from_price) : ""}</button>
+      </div>
+    </div>`).join("");
+  $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
+    b.addEventListener("click", () => goStore(b.dataset.store)));
+  buildHomeDeck(evs);
+  const si = $("homeSearch");
+  if (si) { si.value = ""; si.oninput = () => filterHomeEvents(si.value.trim().toLowerCase()); }
+}
+
+/* Filter the home directory grid. Shared by the pill input and the
+   search panel input, so both stay in sync. */
+function filterHomeEvents(q) {
+  $("homeEvents").querySelectorAll(".pick-card").forEach((c) => { c.style.display = !q || (c.dataset.search || "").includes(q) ? "" : "none"; });
+}
+
+/* ---------------- public home: swipeable deck + search panel ----------------
+   FEEL (Zee Palm reel, Taylor 11 Dec 2026): slow, calm, springy. One thing
+   moves while everything else stays nailed down. The deck tile follows the
+   pointer; on release a spring (mass 1, stiffness 70, damping 11 — ~6%
+   overshoot, ~1.7s settle) carries it to the next card. While travelling
+   the flyer blurs horizontally and the card info blanks; on landing the
+   info returns. Stats pill and search pill never move. Pager dots are the
+   only neighbour hint. The deck is a showcase only: it never carries
+   data-store (the suite counts [data-store] in the grid), and the full
+   .pick-card grid below stays the browsable directory. */
+let homeEventsList = [];
+const DECK_SPRING = { mass: 1, stiffness: 70, damping: 11 }; // ~6% overshoot, ~1.7s settle
+const deck = { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, raf: 0, running: false, dragging: false, holdToken: 0 };
+window.__deck = deck; /* debug/verify handle: spring state, target, index */
+const deckReducedMotion = () => (typeof window.matchMedia === "function") && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function deckStep() {
+  const track = $("homeDeckTrack"); if (!track || !track.children.length) return 0;
+  return track.children[0].offsetWidth + 12; /* card width + track gap */
+}
+function deckCardHTML(e) {
+  return `<div class="pick-card deck-card" data-deck-slug="${esc(e.slug)}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
+      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
+      <div class="pick-body">
+        <div class="pick-by">${esc(e.business_name)}</div>
         <div class="pick-title">${esc(e.name)}</div>
         <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
         <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
         <button type="button" class="pick-cta" tabindex="-1">Get Tickets${e.from_price != null ? " · from " + money(e.from_price) : ""}</button>
       </div>
     </div>`;
-  }).join("");
-  $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
-    b.addEventListener("click", () => goStore(b.dataset.store)));
-  const si = $("homeSearch");
-  if (si) { si.value = ""; si.oninput = () => { const q = si.value.trim().toLowerCase(); $("homeEvents").querySelectorAll(".pick-card").forEach((c) => { c.style.display = !q || (c.dataset.search || "").includes(q) ? "" : "none"; }); }; }
+}
+function deckSetTravelling(on) {
+  const d = $("homeDeck"); if (!d) return;
+  d.classList.toggle("travelling", on);
+}
+function deckApply() {
+  const track = $("homeDeckTrack"); if (!track) return;
+  track.style.transform = "translate3d(" + deck.x.toFixed(2) + "px, 0, 0)";
+  deckUpdateDots();
+}
+function deckUpdateDots() {
+  const dots = $("homeDeckDots"); if (!dots) return;
+  const spans = dots.children;
+  if (!spans.length || !deck.step) return;
+  const fi = -deck.x / deck.step;
+  const nearest = Math.max(0, Math.min(deck.n - 1, Math.round(fi)));
+  for (let j = 0; j < spans.length; j++) {
+    spans[j].classList.toggle("on", j === nearest);
+    spans[j].style.width = (8 + 14 * (1 - Math.min(1, Math.abs(j - fi)))).toFixed(1) + "px";
+  }
+}
+function deckSpringStep(ts) {
+  const now = ts / 1000;
+  if (deck._last == null) deck._last = now;
+  const dt = Math.min(1 / 30, Math.max(0.001, now - deck._last));
+  deck._last = now;
+  const a = -DECK_SPRING.stiffness * (deck.x - deck.target) - DECK_SPRING.damping * deck.v;
+  deck.v += a * dt;
+  deck.x += deck.v * dt;
+  deckApply();
+  deckSetTravelling(Math.abs(deck.v) > 20 || Math.abs(deck.x - deck.target) > 2);
+  if (Math.abs(deck.v) < 8 && Math.abs(deck.x - deck.target) < 2) {
+    deck.x = deck.target; deck.v = 0;
+    cancelAnimationFrame(deck.raf);
+    deck.running = false;
+    deckApply();
+    /* Follow-through: the card has landed, but the blur/blank holds a beat
+       longer, then the info comes back. A new drag or spring cancels it. */
+    const token = ++deck.holdToken;
+    setTimeout(() => { if (token === deck.holdToken && !deck.running && !deck.dragging) deckSetTravelling(false); }, 140);
+    return;
+  }
+  deck.raf = requestAnimationFrame(deckSpringStep);
+}
+function deckSpringTo(i, v0) {
+  if (!deck.n || !deck.step) return;
+  i = Math.max(0, Math.min(deck.n - 1, i));
+  deck.index = i;
+  deck.from = deck.x;
+  deck.target = -i * deck.step;
+  deck.holdToken++;
+  if (deckReducedMotion()) {
+    deck.x = deck.target; deck.v = 0; deck.running = false;
+    deckApply(); deckSetTravelling(false);
+    return;
+  }
+  if (deck.running) cancelAnimationFrame(deck.raf);
+  deck._last = null;
+  /* Fling velocity is clamped to 900 px/s: measured in the spring sim, the
+     rider deck's 1800 clamp lets a hard flick overshoot 18% of the hop on
+     this K70/C11 spring; 900 keeps the worst fling at ~7% — the small
+     overshoot the reel shows — while a real flick still carries the card. */
+  deck.v = Math.max(-900, Math.min(900, v0 || 0));
+  deck.running = true;
+  deckSetTravelling(true);
+  deck.raf = requestAnimationFrame(deckSpringStep);
+}
+function deckStopSpring() {
+  if (deck.running) { cancelAnimationFrame(deck.raf); deck.running = false; }
+}
+function buildHomeDeck(evs) {
+  const wrap = $("homeDeck"), track = $("homeDeckTrack"), dots = $("homeDeckDots");
+  if (!wrap || !track || !dots) return;
+  deckStopSpring();
+  deck.x = 0; deck.v = 0; deck.target = 0; deck.from = 0; deck.index = 0;
+  deck.n = evs.length;
+  deck.holdToken++;
+  deckSetTravelling(false);
+  track.innerHTML = evs.map(deckCardHTML).join("");
+  track.style.transform = "translate3d(0, 0, 0)";
+  /* One card, no dots, no drag — but the card still taps through. */
+  dots.innerHTML = evs.length > 1
+    ? evs.map((_, j) => `<span class="${j === 0 ? "on" : ""}"></span>`).join("")
+    : "";
+  dots.classList.toggle("hidden", evs.length <= 1);
+  wrap.classList.remove("hidden");
+  track.querySelectorAll("[data-deck-slug]").forEach((card) =>
+    card.addEventListener("click", () => goStore(card.getAttribute("data-deck-slug"))));
+  /* A drag must not leak a tap: swallow the click that follows a drag. */
+  track.addEventListener("click", (e) => {
+    if (track._deckDragged) { e.stopPropagation(); e.preventDefault(); track._deckDragged = false; }
+  }, true);
+  deck.step = deckStep();
+  deckApply();
+  deckAttachDrag(track);
+}
+function deckAttachDrag(track) {
+  if (track._deckDragBound) return;
+  track._deckDragBound = true;
+  let startX = 0, startTrackX = 0, moved = 0, lastX = 0, lastT = 0, vel = 0;
+  const begin = (e) => {
+    if (deck.n <= 1 || !deck.step) return;
+    if (e.button != null && e.button !== 0) return;
+    track._deckDragged = false; /* a previous drag's swallowed-click flag
+      must never eat the next gesture's tap (e.g. after pointercancel,
+      where the browser fires no click to consume it) */
+    deckStopSpring();
+    deck.dragging = true; moved = 0; vel = 0;
+    startX = lastX = e.clientX; lastT = performance.now();
+    startTrackX = deck.x;
+    try { track.setPointerCapture && track.setPointerCapture(e.pointerId); } catch (err) { /* no capture: moves still arrive */ }
+  };
+  const move = (e) => {
+    if (!deck.dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - startX;
+    const dt = now - lastT;
+    if (dt > 0) vel = (e.clientX - lastX) / dt; /* px per ms */
+    lastX = e.clientX; lastT = now;
+    moved = Math.max(moved, Math.abs(dx));
+    let x = startTrackX + dx;
+    /* Edge resistance: the deck gives a little past the ends, then stops. */
+    const min = -(deck.n - 1) * deck.step;
+    if (x > 0) x = x * 0.35;
+    else if (x < min) x = min + (x - min) * 0.35;
+    deck.x = x;
+    deckApply();
+    deckSetTravelling(Math.abs(dx) > 8);
+  };
+  const end = (e) => {
+    if (!deck.dragging) return;
+    deck.dragging = false;
+    const dx = e.clientX - startX;
+    const step = deck.step;
+    let target;
+    if (Math.abs(dx) > 60 || Math.abs(vel) > 0.4) target = deck.index + (dx < 0 ? 1 : -1);
+    else target = Math.round(-deck.x / step);
+    if (moved > 8) track._deckDragged = true; /* swallow the tap that follows */
+    deckSetTravelling(false);
+    deckSpringTo(target, vel * 1000);
+  };
+  if (typeof window.PointerEvent !== "undefined") {
+    track.addEventListener("pointerdown", begin);
+    track.addEventListener("pointermove", move);
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
+  } else {
+    track.addEventListener("mousedown", begin);
+    track.addEventListener("mousemove", move);
+    track.addEventListener("mouseup", end);
+    track.addEventListener("touchstart", (e) => { if (e.touches[0]) begin(e.touches[0]); }, { passive: true });
+    track.addEventListener("touchmove", (e) => { if (e.touches[0]) move(e.touches[0]); }, { passive: true });
+    track.addEventListener("touchend", (e) => { if (e.changedTouches[0]) end(e.changedTouches[0]); });
+  }
+  window.addEventListener("resize", () => {
+    if ($("homeDeck").classList.contains("hidden") || !deck.n) return;
+    deck.step = deckStep();
+    if (!deck.step) return;
+    deckStopSpring();
+    deck.x = -deck.index * deck.step;
+    deck.target = deck.x;
+    deckApply();
+  });
+}
+
+/* ---------------- home search panel ----------------
+   The pill lerps into a glass panel (FLIP: the sheet starts at the pill's
+   rectangle and springs to its own), the hint types itself letter by
+   letter under a blinking caret, and suggested places/events cascade in.
+   The panel is pale glass over the blurred home; typing in it filters the
+   same directory grid as the pill. */
+let searchPanelOpen = false;
+let searchHintTimer = 0;
+function homeSearchHintText() { return "Search events, places, organisers"; }
+function typeHomeSearchHint() {
+  const hint = $("homeSearchHint");
+  clearInterval(searchHintTimer);
+  if (!hint) return;
+  const full = homeSearchHintText();
+  let i = 0;
+  hint.textContent = "";
+  searchHintTimer = setInterval(() => {
+    i++;
+    hint.textContent = full.slice(0, i);
+    if (i >= full.length) clearInterval(searchHintTimer);
+  }, 34);
+}
+function renderHomeSuggestions(q) {
+  const box = $("homeSearchSuggest");
+  if (!box) return;
+  const query = (q || "").trim().toLowerCase();
+  const rows = [];
+  const push = (kind, label, sub, value) => {
+    if (rows.some((r) => r.value === value)) return;
+    rows.push({ kind, label, sub, value });
+  };
+  homeEventsList.forEach((e) => {
+    const hay = (e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase();
+    if (query && !hay.includes(query)) return;
+    push("Event", e.name, [fmtDate(e.event_date), e.venue].filter(Boolean).join(" • "), e.name);
+    if (e.venue) push("Place", e.venue, e.business_name || "", e.venue);
+    push("Organiser", e.business_name, e.venue || "", e.business_name);
+  });
+  const show = rows.slice(0, 6);
+  box.innerHTML = show.length
+    ? show.map((r, i) => `<button type="button" class="suggest-row" style="--i:${i}" data-suggest="${esc(r.value)}"><span class="suggest-kind">${esc(r.kind)}</span><span class="suggest-label">${esc(r.label)}</span>${r.sub ? `<span class="suggest-sub">${esc(r.sub)}</span>` : ""}</button>`).join("")
+    : `<p class="muted suggest-empty">${query ? "No matches — try another word." : "No events on sale right now."}</p>`;
+  box.querySelectorAll("[data-suggest]").forEach((b) => b.addEventListener("click", () => {
+    const val = b.getAttribute("data-suggest");
+    const si = $("homeSearch"), pi = $("homeSearchPanelInput");
+    if (si) si.value = val;
+    if (pi) pi.value = val;
+    filterHomeEvents(val.toLowerCase());
+    closeHomeSearch();
+  }));
+}
+function homeSearchSheetFlip(fromRect) {
+  /* FLIP the sheet from the pill's rectangle to its own: measure the
+     sheet at rest, then play the transform from the pill's geometry. */
+  const sheet = document.querySelector(".search-panel-sheet");
+  if (!sheet || !fromRect) return;
+  const to = sheet.getBoundingClientRect();
+  if (!to.width || !to.height) return;
+  const dx = fromRect.left - to.left, dy = fromRect.top - to.top;
+  const sx = Math.max(0.05, fromRect.width / to.width), sy = Math.max(0.05, fromRect.height / to.height);
+  sheet.style.transition = "none";
+  sheet.style.transformOrigin = "top left";
+  sheet.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(" + sx.toFixed(3) + "," + sy.toFixed(3) + ")";
+  sheet.style.opacity = "0.4";
+  void sheet.offsetWidth; /* reflow: commit the start state */
+  sheet.style.transition = "";
+  requestAnimationFrame(() => {
+    sheet.style.transform = "translate(0, 0) scale(1, 1)";
+    sheet.style.opacity = "1";
+  });
+}
+function openHomeSearch() {
+  if (searchPanelOpen) return;
+  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  if (!panel || !pill) return;
+  searchPanelOpen = true;
+  const pillRect = pill.getBoundingClientRect();
+  panel.classList.remove("hidden");
+  panel.setAttribute("aria-hidden", "false");
+  const pi = $("homeSearchPanelInput"), si = $("homeSearch");
+  if (pi && si) pi.value = si.value || "";
+  renderHomeSuggestions(pi ? pi.value : "");
+  homeSearchSheetFlip(pillRect);
+  const bar = document.querySelector(".search-panel-bar");
+  if (bar) bar.classList.toggle("has-text", !!(pi && pi.value));
+  if (pi && !pi.value) typeHomeSearchHint();
+  try { if (pi) pi.focus(); } catch (e) { /* focus is best-effort */ }
+}
+function closeHomeSearch() {
+  if (!searchPanelOpen) return;
+  searchPanelOpen = false;
+  clearInterval(searchHintTimer);
+  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  const sheet = document.querySelector(".search-panel-sheet");
+  if (!panel || !sheet) return;
+  panel.setAttribute("aria-hidden", "true");
+  /* Reverse the lerp: the sheet shrinks back toward the pill, then hides. */
+  if (pill) {
+    const from = sheet.getBoundingClientRect();
+    const to = pill.getBoundingClientRect();
+    if (from.width && to.width) {
+      sheet.style.transformOrigin = "top left";
+      sheet.style.transform = "translate(" + (to.left - from.left).toFixed(1) + "px," + (to.top - from.top).toFixed(1) + "px) scale(" + (to.width / from.width).toFixed(3) + "," + (to.height / from.height).toFixed(3) + ")";
+      sheet.style.opacity = "0";
+    }
+  }
+  setTimeout(() => {
+    panel.classList.add("hidden");
+    sheet.style.transform = "";
+    sheet.style.opacity = "";
+  }, 230);
+}
+function wireHomeSearch() {
+  const pill = document.querySelector(".search-pill");
+  const si = $("homeSearch"), pi = $("homeSearchPanelInput");
+  if (pill) pill.addEventListener("click", () => openHomeSearch());
+  if (si) si.addEventListener("focus", () => openHomeSearch());
+  if (pi) pi.addEventListener("input", () => {
+    const q = pi.value;
+    if (si) si.value = q;
+    filterHomeEvents(q.trim().toLowerCase());
+    renderHomeSuggestions(q);
+    clearInterval(searchHintTimer);
+    const bar = document.querySelector(".search-panel-bar");
+    if (bar) bar.classList.toggle("has-text", !!q);
+    if (!q) typeHomeSearchHint();
+  });
+  const closeBtn = $("homeSearchClose");
+  if (closeBtn) closeBtn.addEventListener("click", () => closeHomeSearch());
+  const panel = $("homeSearchPanel");
+  if (panel) panel.addEventListener("click", (e) => { if (e.target === panel) closeHomeSearch(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && searchPanelOpen) closeHomeSearch(); });
+}
+function wireHomeMenu() {
+  const btn = $("homeMenuBtn"), menu = $("homeMenu");
+  if (!btn || !menu) return;
+  btn.addEventListener("click", (e) => { e.stopPropagation(); menu.classList.toggle("hidden"); });
+  document.addEventListener("click", (e) => {
+    if (menu.classList.contains("hidden")) return;
+    if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) menu.classList.add("hidden");
+  });
+  menu.querySelectorAll("[data-home-go]").forEach((b) => b.addEventListener("click", () => {
+    menu.classList.add("hidden");
+    const go = b.getAttribute("data-home-go");
+    if (go === "signin") {
+      $("homeScreen").classList.add("hidden");
+      $("loginScreen").classList.remove("hidden");
+      bootLogin();
+    } else if (go === "host") {
+      const host = document.querySelector(".host-card");
+      if (host && host.scrollIntoView) host.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (go === "browse") {
+      const evs = $("homeEvents");
+      if (evs && evs.scrollIntoView) evs.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }));
 }
 
 async function submitSignup(ev) {
@@ -1375,6 +1723,7 @@ function selectShopEvent(id) {
   shopEvent = (shopData.events || []).find((e) => e.id === id);
   if (!shopEvent) return;
   shopCart = {};
+  closeShopTypeSheet();
   $("shopFormTitle").textContent = "Your order";
   const hero = $("shopHero");
   if (hero) {
@@ -1409,10 +1758,17 @@ function selectShopEvent(id) {
   $("shopForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/* Buyer-shop ticket card: a product, not a form row — monogram tile, name,
+   price at a glance, white-pill quantity control. Tapping the card (not the
+   stepper) grows its detail sheet out of it (Zee Palm reel). */
 function shopTypeRow(t) {
   const q = shopCart[t.id] || 0;
-  return `<div class="type-row">
-    <div class="type-info"><strong>${esc(t.name)}</strong><span class="muted">${money(t.price)}</span></div>
+  const initial = (t.name || "?").trim().charAt(0).toUpperCase();
+  return `<div class="type-row${q > 0 ? " has-qty" : ""}" data-type-card="${t.id}" role="button" tabindex="0"
+      aria-label="${esc(t.name)} ticket, ${money(t.price)} each. Tap for details.">
+    <span class="type-tile" aria-hidden="true">${esc(initial)}</span>
+    <div class="type-info"><strong>${esc(t.name)}</strong>
+      <div class="type-price-row"><span class="type-price">${money(t.price)}</span><span class="type-per muted">${t.is_addon ? "per add-on" : "per ticket"}</span></div></div>
     <div class="stepper">
       <button type="button" class="step-btn" data-step="${t.id}|-1" aria-label="One less">−</button>
       <span class="step-qty" id="qty-${t.id}">${q}</span>
@@ -1433,8 +1789,73 @@ function renderShopTypes() {
       const [id, d] = b.getAttribute("data-step").split("|");
       shopCart[id] = Math.min(20, Math.max(0, (shopCart[id] || 0) + Number(d)));
       const el = $("qty-" + id); if (el) el.textContent = shopCart[id];
+      const card = box.querySelector('[data-type-card="' + id + '"]');
+      if (card) card.classList.toggle("has-qty", shopCart[id] > 0);
+      if (shopTypeSheetId === id) syncShopTypeSheetQty();
       updateShopSummary();
     })));
+  // Tapping a ticket card grows its detail sheet; stepper taps stay on the card.
+  [$("shopTypes"), $("shopAddons")].forEach((box) => box.querySelectorAll("[data-type-card]").forEach((card) =>
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-step]")) return;
+      openShopTypeSheet(card.getAttribute("data-type-card"));
+    })));
+  [$("shopTypes"), $("shopAddons")].forEach((box) => box.querySelectorAll("[data-type-card]").forEach((card) =>
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShopTypeSheet(card.getAttribute("data-type-card")); }
+    })));
+}
+
+/* Ticket detail sheet (Zee Palm reel): the sheet grows out of the tapped
+   card and its sections cascade in staggered — title/price first, then the
+   event details, then quantity. The sheet stepper is the same cart as the
+   card's, so the two never disagree. */
+let shopTypeSheetId = null;
+function openShopTypeSheet(id) {
+  const t = (shopEvent.types || []).find((x) => x.id === id);
+  if (!t) return;
+  shopTypeSheetId = id;
+  const sheet = $("shopTypeSheet");
+  $("shopTypeSheetTile").textContent = (t.name || "?").trim().charAt(0).toUpperCase();
+  $("shopTypeSheetName").textContent = t.name;
+  $("shopTypeSheetPrice").textContent = money(t.price);
+  $("shopTypeSheetPer").textContent = t.is_addon ? "per add-on" : "per ticket";
+  $("shopTypeSheetEvent").textContent = shopEvent.name || "";
+  $("shopTypeSheetWhen").textContent = [fmtDate(shopEvent.event_date), shopEvent.start_time].filter(Boolean).join(" • ");
+  $("shopTypeSheetWhere").textContent = shopEvent.venue || "";
+  syncShopTypeSheetQty();
+  sheet.classList.remove("hidden");
+  sheet.setAttribute("aria-hidden", "false");
+  // Restart the staggered entrance on every open.
+  const card = sheet.querySelector(".type-sheet-card");
+  card.classList.remove("is-open");
+  void card.offsetWidth;
+  card.classList.add("is-open");
+}
+function syncShopTypeSheetQty() {
+  if (!shopTypeSheetId) return;
+  const q = shopCart[shopTypeSheetId] || 0;
+  const t = (shopEvent.types || []).find((x) => x.id === shopTypeSheetId);
+  $("shopTypeSheetQty").textContent = q;
+  $("shopTypeSheetLine").textContent = q > 0 && t
+    ? q + " × " + t.name + " — " + money(Number(t.price) * q)
+    : "Tap + to add this ticket to your order.";
+}
+function setShopTypeSheetQty(d) {
+  if (!shopTypeSheetId) return;
+  shopCart[shopTypeSheetId] = Math.min(20, Math.max(0, (shopCart[shopTypeSheetId] || 0) + d));
+  const el = $("qty-" + shopTypeSheetId); if (el) el.textContent = shopCart[shopTypeSheetId];
+  const card = document.querySelector('[data-type-card="' + shopTypeSheetId + '"]');
+  if (card) card.classList.toggle("has-qty", shopCart[shopTypeSheetId] > 0);
+  syncShopTypeSheetQty();
+  updateShopSummary();
+}
+function closeShopTypeSheet() {
+  const sheet = $("shopTypeSheet");
+  if (!sheet || sheet.classList.contains("hidden")) return;
+  sheet.classList.add("hidden");
+  sheet.setAttribute("aria-hidden", "true");
+  shopTypeSheetId = null;
 }
 
 function renderShopQuestions() {
@@ -1468,7 +1889,10 @@ function updateShopSummary() {
   }
   $("shopSummary").innerHTML = html;
   const submitBtn = document.querySelector("#shopForm button[type=submit]");
-  if (submitBtn) submitBtn.textContent = lines.length ? "Place order \u2022 " + money(total) : "Place order";
+  // Never overwrite the button while it is mid-animation (spinner/tick):
+  // its label is restored when the animation finishes.
+  if (submitBtn && !submitBtn.classList.contains("is-working") && !submitBtn.classList.contains("is-done"))
+    submitBtn.textContent = lines.length ? "Place order \u2022 " + money(total) : "Place order";
   updateSteps(lines.length ? 2 : 1);
 }
 
@@ -1494,8 +1918,8 @@ function icsFor(ev, label) {
     return d + "T" + String(t.getUTCHours()).padStart(2, "0") + String(t.getUTCMinutes()).padStart(2, "0") + "00";
   };
   const endDay = end.getUTCDate() !== start.getUTCDate() ? 1 : 0;
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//G Pass//EN", "BEGIN:VEVENT",
-    "UID:" + Date.now() + "@gpass", "DTSTAMP:" + stamp(start, 0),
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ticket Office//EN", "BEGIN:VEVENT",
+    "UID:" + Date.now() + "@ticketoffice", "DTSTAMP:" + stamp(start, 0),
     "DTSTART:" + stamp(start, 0), "DTEND:" + stamp(end, endDay),
     "SUMMARY:" + String(label || ev.name || "Event").replace(/[\n,;]/g, " "),
     "LOCATION:" + String(ev.venue || "").replace(/[\n,;]/g, " "),
@@ -1530,11 +1954,45 @@ async function uploadReceipt(file) {
   return CFG.SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/receipts/" + name;
 }
 
+/* ---------------- bank apps (buyer shop) ---------------- */
+/* Store links only — never invent a URL scheme. The store page shows "Open"
+   when the banking app is installed, which is how the buyer gets into it. */
+const BANK_APPS = [
+  { keys: ["republic"], name: "Republic Bank",
+    ios: "https://apps.apple.com/nz/app/republicmobile-tt/id1572835373",
+    android: "https://play.google.com/store/apps/details?id=ttic.com.republicprod" },
+  { keys: ["first citizens", "fcb"], name: "First Citizens",
+    ios: "https://apps.apple.com/nz/app/first-citizens/id1495642922",
+    android: "https://play.google.com/store/apps/details?id=com.fcbMobileBanking&hl=en_US" },
+  { keys: ["scotia"], name: "Scotiabank",
+    ios: "http://itunes.apple.com/app/id1461469582",
+    android: "https://play.google.com/store/apps/details?id=com.scotiabank.cca.mobile" },
+  { keys: ["rbc"], name: "RBC",
+    ios: "https://www.rbcroyalbank.com/caribbean/digital-hub/",
+    android: "https://play.google.com/store/apps/details?id=com.rbcc.mobile.android" },
+];
+function detectBank(text) {
+  const t = (text || "").toLowerCase();
+  return BANK_APPS.find((b) => b.keys.some((k) => t.includes(k))) || null;
+}
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+let lastShopBankCopy = "";
+
 async function submitShopOrder(ev) {
   ev.preventDefault();
   showErr("shopError", "");
   const lines = shopLines();
   if (!lines.length) { showErr("shopError", "Choose at least one ticket."); return; }
+  const submitBtn = document.querySelector("#shopForm button[type=submit]");
+  // Reserve pattern (Zee Palm reel): the wide button shrinks to a small
+  // glass pill with a spinner while the order goes through, then a tick.
+  const setShopSubmit = (state) => {
+    if (!submitBtn) return;
+    submitBtn.classList.toggle("is-working", state === "working");
+    submitBtn.classList.toggle("is-done", state === "done");
+    submitBtn.disabled = state !== "idle";
+  };
+  const resetShopSubmit = () => { setShopSubmit("idle"); updateShopSummary(); };
   const answers = {};
   document.querySelectorAll("#shopQuestions [data-question]").forEach((inp) => {
     const v = inp.value.trim();
@@ -1542,9 +2000,10 @@ async function submitShopOrder(ev) {
   });
   let receiptUrl = "";
   const f = $("shopReceipt").files && $("shopReceipt").files[0];
+  setShopSubmit("working");
   if (f) {
     try { receiptUrl = await uploadReceipt(f); }
-    catch (e) { showErr("shopError", e.message); return; }
+    catch (e) { resetShopSubmit(); showErr("shopError", e.message); return; }
   }
   let r;
   try {
@@ -1555,11 +2014,12 @@ async function submitShopOrder(ev) {
       p_receipt_url: receiptUrl || null,
       p_answers: Object.keys(answers).length ? answers : null
     });
-  } catch (e) { showErr("shopError", e.message); return; }
-  if (!r.ok) { showErr("shopError", r.message || "Could not place the order."); return; }
+  } catch (e) { resetShopSubmit(); showErr("shopError", e.message); return; }
+  if (!r.ok) { resetShopSubmit(); showErr("shopError", r.message || "Could not place the order."); return; }
+  setShopSubmit("done");
+  closeShopTypeSheet();
   lastShopOrder = { event: shopEvent, result: r };
   const linesText = lines.map((l) => l.qty + " × " + l.type.name).join(", ");
-  $("shopForm").classList.add("hidden");
   $("shopDone").classList.remove("hidden");
   $("shopDoneRef").textContent = r.ref;
   updateSteps(3);
@@ -1567,17 +2027,33 @@ async function submitShopOrder(ev) {
     localStorage.setItem("to_buyer_name", $("shopName").value.trim());
     localStorage.setItem("to_buyer_phone", $("shopPhone").value.trim());
   } catch (e) { /* ignore */ }
+  const num = (r.owner_whatsapp || "").replace(/[^0-9]/g, "");
+  const due = r.deposit_due != null ? r.deposit_due : r.total;
   $("shopDoneText").textContent = "Thank you, " + $("shopName").value.trim() + ". Your order " +
     "(reference " + r.ref + "): " + linesText + " for " + r.event_name + " — total " + money(r.total) + ". " +
     (r.deposit_due != null
       ? "This event offers a payment plan: pay the deposit of " + money(r.deposit_due) + " now and the balance later. "
       : "") +
-    "Pay using the details below, then send your order to the organiser on WhatsApp. " +
+    "Pay using the details below" + (num ? ", then send your order to the organiser on WhatsApp" : "") + ". " +
     "Your tickets are confirmed once the organiser accepts the order." +
     (receiptUrl ? " Your receipt was attached to the order." : "");
   const bank = (r.bank_details || "").trim();
   $("shopBankBox").classList.toggle("hidden", !bank);
-  if (bank) $("shopBank").textContent = bank;
+  if (bank) {
+    $("shopBank").textContent = bank;
+    const dueEl = $("shopBankDue");
+    dueEl.textContent = "";
+    dueEl.append(document.createTextNode("Pay " + money(due) + " by bank transfer"),
+      document.createElement("br"),
+      document.createTextNode("Reference: " + r.ref));
+    lastShopBankCopy = "Pay " + money(due) + " by bank transfer\nReference: " + r.ref + "\n" + bank;
+    const app = $("shopBankApp"), found = detectBank(bank);
+    if (found) {
+      app.href = isIOS() ? found.ios : found.android;
+      app.textContent = "Open " + found.name + " app";
+      app.classList.remove("hidden");
+    } else app.classList.add("hidden");
+  }
   const card = (r.card_link || "").trim();
   $("shopCardBox").classList.toggle("hidden", !card);
   if (card) {
@@ -1585,7 +2061,6 @@ async function submitShopOrder(ev) {
     $("shopCardNote").textContent = "Pay " + money(r.deposit_due != null ? r.deposit_due : r.total) +
       " by card and use reference " + r.ref + " so the organiser can match your payment.";
   }
-  const num = (r.owner_whatsapp || "").replace(/[^0-9]/g, "");
   const wa = $("shopWa");
   if (num) {
     const msg = "Hello " + shopData.business_name + ", I just ordered " + linesText +
@@ -1594,6 +2069,19 @@ async function submitShopOrder(ev) {
     wa.href = "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
     wa.classList.remove("hidden");
   } else wa.classList.add("hidden");
+  // The form fades out under the tick (~480ms) instead of vanishing, so the
+  // tick is actually seen; the confirmation above is already live.
+  const shopFormEl = $("shopForm");
+  shopFormEl.classList.add("shop-form-leaving");
+  setTimeout(() => {
+    shopFormEl.classList.add("hidden");
+    shopFormEl.classList.remove("shop-form-leaving");
+    if (submitBtn) {
+      submitBtn.classList.remove("is-working", "is-done");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Place order \u2022 " + money(shopTotalCalc());
+    }
+  }, 480);
   $("shopDone").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -1672,7 +2160,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // to login if it has expired.
     $("loginScreen").classList.add("hidden");
     $("app").classList.remove("hidden");
-    $("bizName").textContent = session.tenant.business_name || "G Pass";
+    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
     $("menuUser").textContent = "Signed in as " + session.member.name + " • " + session.member.role;
     $("graceBanner").classList.toggle("hidden", !session.grace);
     applyRoles();
