@@ -861,3 +861,169 @@ html[data-skin="noir"] .type-sheet-card {
   #shopForm button[type="submit"] { transition: none; }
   #shopForm.shop-form-leaving { transition: none; }
 }
+
+/* ================================================================
+   TURNTABLE + LIVE TICKET (13 Dec 2026) — premium patterns studied
+   from reference case studies, implemented fresh in this app's own
+   code and voice: turntable hero, build-your-own ticket, sideways
+   reel, finder chips, swatch tints, 3D tilt, fly-to-ticket.
+   Candy stays the voice; every rule is variable-driven so all nine
+   skins and night mode render it in their own language. Motion is
+   transform and opacity only — never layout inside a frame.
+   ================================================================ */
+
+/* ---- deck pager: arrows + dots + progress readout ---- */
+.deck-pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2px 0 10px; }
+.deck-arrow {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font-size: 22px; line-height: 1; cursor: pointer; box-shadow: var(--shadow);
+  display: flex; align-items: center; justify-content: center; padding: 0 0 2px;
+}
+.deck-arrow:disabled { opacity: .35; cursor: default; }
+.deck-count { font-size: 13px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
+.deck-dots { display: flex; gap: 6px; justify-content: center; padding: 2px 0 6px; align-items: center; }
+.deck-dots .deck-dot {
+  appearance: none; -webkit-appearance: none; border: none; padding: 0; cursor: pointer;
+  width: 8px; height: 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  transition: background .3s ease;
+}
+.deck-dots .deck-dot.on { background: var(--violet); }
+
+/* ---- focused-event panel: text beside/below the card, never over the flyer ---- */
+.deck-panel {
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+  box-shadow: var(--shadow); padding: 16px 18px; margin: 2px 16px 12px;
+  display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; text-align: left;
+}
+/* per-event mood glow: two stacked layers cross-faded by opacity only */
+.deck-panel-glow { position: absolute; inset: 0; pointer-events: none; }
+.deck-glow-layer { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; }
+.deck-glow-layer:first-child {
+  opacity: 1;
+  background: radial-gradient(420px 190px at 18% 0%, rgba(234, 15, 158, 0.16), rgba(234, 15, 158, 0) 70%);
+}
+.deck-panel-main { flex: 1; min-width: 0; position: relative; }
+.deck-panel-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-panel-name { font-size: 27px; line-height: 1.05; font-weight: 800; margin: 3px 0 4px; }
+.deck-panel-meta { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.deck-panel-side { flex: none; position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.deck-panel-price { font-size: 15px; font-weight: 800; color: var(--violet); white-space: nowrap; }
+.deck-panel-cta { margin: 0; width: auto; padding: 11px 18px; }
+/* In this event: the focused event's ticket types + prices, read-only */
+.deck-panel-types { flex: 1 1 100%; position: relative; border-top: 1px solid var(--border); padding-top: 10px; }
+.deck-types-label { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.deck-type-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.deck-type-row span { font-weight: 600; }
+.deck-type-more { font-size: 12.5px; color: var(--muted); font-weight: 700; padding-top: 2px; }
+
+/* ---- Find your night chips ---- */
+.finder-label { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 2px 2px 8px; text-align: left; }
+.finder-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.finder-chip {
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  border-radius: 999px; padding: 8px 13px; font: inherit; font-size: 13.5px; font-weight: 700;
+  cursor: pointer; box-shadow: var(--shadow); display: inline-flex; align-items: center; gap: 6px;
+}
+.finder-chip.on { background: var(--violet); border-color: transparent; color: #fff; }
+.finder-count {
+  min-width: 20px; height: 20px; border-radius: 999px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--violet) 14%, transparent); color: var(--violet);
+  font-size: 12px; font-weight: 800;
+}
+.finder-chip.on .finder-count { background: rgba(255, 255, 255, .25); color: #fff; }
+
+/* ---- the live ticket: the order summary as a perforated ticket ---- */
+.summary-box {
+  border: 1px solid var(--border); border-radius: 20px;
+  background: color-mix(in srgb, var(--violet) 5%, var(--card));
+  box-shadow: var(--shadow); padding: 16px 16px 14px; margin: 16px 0;
+}
+.live-ticket-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.live-ticket-title { font-size: 15px; font-weight: 800; }
+.live-ticket-pips { display: flex; align-items: center; gap: 4px; }
+.live-ticket-pips i { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); flex: none; }
+.live-ticket-pips em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
+.live-ticket-pips b { font-size: 12.5px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.live-ticket-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+.live-ticket-line:last-child { border-bottom: none; }
+.lt-name { font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.lt-qty { background: var(--violet); color: #fff; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; flex: none; }
+.lt-addon { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+/* the tear: dashed, with side notches cut out of the ticket edge */
+.live-ticket-perf { position: relative; border-top: 2px dashed var(--border); margin: 12px -16px 10px; }
+.live-ticket-perf::before, .live-ticket-perf::after {
+  content: ""; position: absolute; top: -8px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--card);
+}
+.live-ticket-perf::before { left: -7px; }
+.live-ticket-perf::after { right: -7px; }
+.live-ticket-total { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 800; }
+/* the drop: a line lands on the ticket with a small bounce */
+@keyframes live-ticket-drop {
+  0% { opacity: 0; transform: translateY(-10px) scale(.98); }
+  60% { opacity: 1; transform: translateY(2px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.live-ticket-line.is-dropping { animation: live-ticket-drop .45s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes live-ticket-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+#shopSummary.is-popping { animation: live-ticket-pop .35s ease; }
+/* the flying token: a small ticket that arcs from the type card to the live ticket */
+.fly-token {
+  position: fixed; left: 0; top: 0; z-index: 200; pointer-events: none;
+  display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+  padding: 5px 10px 5px 5px; box-shadow: 0 10px 28px rgba(31, 41, 84, .25);
+  will-change: transform, opacity;
+}
+.fly-token-initial {
+  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grad); color: #fff; font-size: 13px; font-weight: 800;
+}
+.fly-token-name { font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+/* ---- choice cards: lean toward the pointer, press down on tap ---- */
+#shopTypes .type-row, #shopAddons .type-row {
+  transform: perspective(600px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+#shopTypes .type-row.has-tint .type-tile, #shopAddons .type-row.has-tint .type-tile {
+  background: linear-gradient(135deg,
+    hsl(var(--type-hue, 315) 72% 55%),
+    hsl(calc(var(--type-hue, 315) + 28) 68% 42%));
+}
+html:not([data-skin="noir"]) #shopTypes .type-row.has-tint,
+html:not([data-skin="noir"]) #shopAddons .type-row.has-tint {
+  background: linear-gradient(165deg,
+    hsl(var(--type-hue, 315) 70% 60% / .13),
+    var(--card) 62%);
+}
+
+/* ---- confirmation ticket tilt ---- */
+#shopDone {
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .35s ease;
+  will-change: transform;
+}
+
+/* noir: the ticket tear samples the page glow, like the ticket rows */
+html[data-skin="noir"] .live-ticket-perf { border-top-color: rgba(255, 255, 255, 0.16); }
+html[data-skin="noir"] .live-ticket-perf::before,
+html[data-skin="noir"] .live-ticket-perf::after {
+  background-color: #07070C;
+  background-image: var(--glow);
+  background-attachment: fixed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-glow-layer { transition: none; }
+  .live-ticket-line.is-dropping, #shopSummary.is-popping { animation: none; }
+  #shopDone { transition: none; }
+}
