@@ -1102,9 +1102,28 @@ function wire() {
   // Ticket detail sheet: backdrop + Done close it; its stepper is the cart.
   document.querySelectorAll("[data-close-type-sheet]").forEach((el) => el.addEventListener("click", closeShopTypeSheet));
   const tsMinus = $("shopTypeSheetMinus"), tsPlus = $("shopTypeSheetPlus");
-  if (tsMinus) tsMinus.addEventListener("click", () => setShopTypeSheetQty(-1));
-  if (tsPlus) tsPlus.addEventListener("click", () => setShopTypeSheetQty(1));
+  if (tsMinus) tsMinus.addEventListener("click", () => setShopTypeSheetQty(-1, tsMinus));
+  if (tsPlus) tsPlus.addEventListener("click", () => setShopTypeSheetQty(1, tsPlus));
   $("shopCalBtn").addEventListener("click", () => { if (lastShopOrder) icsFor(lastShopOrder.event); });
+  /* Confirmation ticket tilt (premium pattern, micro): the confirmation
+     leans a few degrees toward the pointer and settles flat on leave —
+     the same tilt language as the deck. */
+  const doneBox = $("shopDone");
+  if (doneBox) {
+    doneBox.addEventListener("pointermove", (e) => {
+      if (reducedMotion()) return;
+      const r = doneBox.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      doneBox.style.setProperty("--ry", (px * 8).toFixed(2) + "deg");
+      doneBox.style.setProperty("--rx", (-py * 8).toFixed(2) + "deg");
+    });
+    doneBox.addEventListener("pointerleave", () => {
+      doneBox.style.setProperty("--rx", "0deg");
+      doneBox.style.setProperty("--ry", "0deg");
+    });
+  }
   $("shopAgain").addEventListener("click", () => { $("shopDone").classList.add("hidden"); openShop(); });
   $("shopCopyBank").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("shopBank").textContent); toast("Bank details copied."); }
@@ -1194,9 +1213,26 @@ function updateSteps(stage) {
   else { set(1, "on"); set(2, ""); set(3, ""); }
 }
 
-function tintCard(el, url) {
-  if (!el || !url) return;
-  if (document.documentElement.dataset.skin !== "noir") return;
+/* Flyer tint sampler (the app's per-card tint mechanism): read the poster's
+   dominant colour off an 8×8 canvas and hand {r, g, b, h, s, l} to the
+   callback. One sampler feeds both the noir card tints and the deck panel's
+   per-event glow, so every tint in the app comes from the same measurement. */
+function rgbToHsl(r, g, b) {
+  const rf = r / 255, gf = g / 255, bf = b / 255;
+  const mx2 = Math.max(rf, gf, bf), mn2 = Math.min(rf, gf, bf);
+  let h = 0, s = 0; const l = (mx2 + mn2) / 2;
+  if (mx2 !== mn2) {
+    const dd = mx2 - mn2;
+    s = l > 0.5 ? dd / (2 - mx2 - mn2) : dd / (mx2 + mn2);
+    if (mx2 === rf) h = (gf - bf) / dd + (gf < bf ? 6 : 0);
+    else if (mx2 === gf) h = (bf - rf) / dd + 2;
+    else h = (rf - gf) / dd + 4;
+    h *= 60;
+  }
+  return { h, s, l };
+}
+function flyerTint(url, cb) {
+  if (!url || typeof cb !== "function") return;
   try {
     const im = new Image();
     if (!/^data:/.test(url)) im.crossOrigin = "anonymous";
@@ -1215,24 +1251,22 @@ function tintCard(el, url) {
         }
         if (!w) return;
         r = Math.round(r / w); g = Math.round(g / w); b = Math.round(b / w);
-        const rf = r / 255, gf = g / 255, bf = b / 255;
-        const mx2 = Math.max(rf, gf, bf), mn2 = Math.min(rf, gf, bf);
-        let h = 0, s = 0; const l = (mx2 + mn2) / 2;
-        if (mx2 !== mn2) {
-          const dd = mx2 - mn2;
-          s = l > 0.5 ? dd / (2 - mx2 - mn2) : dd / (mx2 + mn2);
-          if (mx2 === rf) h = (gf - bf) / dd + (gf < bf ? 6 : 0);
-          else if (mx2 === gf) h = (bf - rf) / dd + 2;
-          else h = (rf - gf) / dd + 4;
-          h *= 60;
-        }
-        s = Math.max(s, 0.7);
-        const ll = Math.min(Math.max(l, 0.36), 0.52);
-        el.style.background = "linear-gradient(160deg, hsla(" + Math.round(h) + "," + Math.round(s * 100) + "%," + Math.round(ll * 100) + "%,0.9), hsla(" + Math.round(h) + "," + Math.round(s * 100) + "%," + Math.round(ll * 78) + "%,0.82) 58%, rgba(12,10,16,0.55))";
+        cb({ r, g, b, ...rgbToHsl(r, g, b) });
       } catch (e) { /* image not readable: keep the house tint */ }
     };
     im.src = url;
   } catch (e) { /* keep the house tint */ }
+}
+
+function tintCard(el, url) {
+  if (!el || !url) return;
+  if (document.documentElement.dataset.skin !== "noir") return;
+  flyerTint(url, (c) => {
+    const h = Math.round(c.h);
+    const s = Math.max(c.s, 0.7);
+    const ll = Math.min(Math.max(c.l, 0.36), 0.52);
+    el.style.background = "linear-gradient(160deg, hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 100) + "%,0.9), hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 78) + "%,0.82) 58%, rgba(12,10,16,0.55))";
+  });
 }
 
 async function openHome() {
@@ -1248,6 +1282,8 @@ async function openHome() {
   catch (e) { $("homeEvents").innerHTML = "<p class='error'>" + esc(e.message) + "</p>"; return; }
   const evs = (r && r.events) || [];
   homeEventsList = evs;
+  homeFinderFilter = null;
+  renderHomeFinder();
   if (!evs.length) {
     $("homeStats").classList.add("hidden");
     $("homeEvents").innerHTML = "<p class='muted'>No events on sale right now — check back soon.</p>";
@@ -1281,9 +1317,68 @@ async function openHome() {
 }
 
 /* Filter the home directory grid. Shared by the pill input and the
-   search panel input, so both stay in sync. */
+   search panel input, so both stay in sync. Composed with the active
+   Find-your-night chip, so search narrows inside the chip's set. */
 function filterHomeEvents(q) {
-  $("homeEvents").querySelectorAll(".pick-card").forEach((c) => { c.style.display = !q || (c.dataset.search || "").includes(q) ? "" : "none"; });
+  $("homeEvents").querySelectorAll(".pick-card").forEach((c) => {
+    const ev = homeEventsList.find((x) => x.slug === c.dataset.store);
+    const okQ = !q || (c.dataset.search || "").includes(q);
+    const okF = !homeFinderFilter || (ev && finderMatches(ev, homeFinderFilter));
+    c.style.display = okQ && okF ? "" : "none";
+  });
+}
+
+/* ---------------- Find your night (premium finder pattern): four chips
+   over real event data — Tonight, This weekend, Free, Under TT$100 —
+   each carrying its live count. A chip filters the deck + grid with the
+   same hide/show the search panel uses; re-tapping the active chip
+   clears it. Picking a chip brings the first matching event to the
+   front of the deck (the finder's "spin that match to the front",
+   applied to events). */
+const FINDER_CHIPS = [
+  { key: "tonight", label: "Tonight" },
+  { key: "weekend", label: "This weekend" },
+  { key: "free", label: "Free" },
+  { key: "under100", label: "Under TT$100" }
+];
+let homeFinderFilter = null;
+function localDateStr(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function finderWeekendDates() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = today.getDay();
+  if (day === 0) return new Set([localDateStr(today)]); /* Sunday: the weekend is today */
+  const sat = new Date(today); sat.setDate(today.getDate() + ((6 - day + 7) % 7));
+  const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+  return new Set([localDateStr(sat), localDateStr(sun)]);
+}
+function finderMatches(e, f) {
+  if (!f) return true;
+  const today = localDateStr(new Date());
+  if (f === "tonight") return (e.event_date || "") === today;
+  if (f === "weekend") return finderWeekendDates().has(e.event_date || "");
+  if (f === "free") return Number(e.from_price) === 0;
+  if (f === "under100") return e.from_price != null && Number(e.from_price) < 100;
+  return true;
+}
+function finderCount(f) { return homeEventsList.filter((e) => finderMatches(e, f)).length; }
+function renderHomeFinder() {
+  const box = $("homeFinder"); if (!box) return;
+  box.innerHTML = FINDER_CHIPS.map((c) =>
+    `<button type="button" class="finder-chip${homeFinderFilter === c.key ? " on" : ""}" data-finder="${c.key}">${esc(c.label)} <span class="finder-count">${finderCount(c.key)}</span></button>`).join("");
+  box.querySelectorAll("[data-finder]").forEach((b) =>
+    b.addEventListener("click", () => applyHomeFinder(homeFinderFilter === b.getAttribute("data-finder") ? null : b.getAttribute("data-finder"))));
+}
+function applyHomeFinder(f) {
+  homeFinderFilter = f;
+  document.querySelectorAll("[data-finder]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-finder") === f));
+  /* Grid: the same hide/show the search panel uses, composed with the
+     search text already typed. */
+  const q = ($("homeSearch") && $("homeSearch").value || "").trim().toLowerCase();
+  filterHomeEvents(q);
+  /* Deck: only the matching events, first match at the front. */
+  buildHomeDeck(f ? homeEventsList.filter((e) => finderMatches(e, f)) : homeEventsList);
 }
 
 /* ---------------- public home: swipeable deck + search panel ----------------
@@ -1298,9 +1393,10 @@ function filterHomeEvents(q) {
    .pick-card grid below stays the browsable directory. */
 let homeEventsList = [];
 const DECK_SPRING = { mass: 1, stiffness: 70, damping: 11 }; // ~6% overshoot, ~1.7s settle
-const deck = { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, raf: 0, running: false, dragging: false, holdToken: 0 };
+const deck = { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, raf: 0, running: false, dragging: false, holdToken: 0, tilt: 0, panelIndex: -1, glowFront: 0, events: [] };
 window.__deck = deck; /* debug/verify handle: spring state, target, index */
-const deckReducedMotion = () => (typeof window.matchMedia === "function") && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = () => (typeof window.matchMedia === "function") && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const deckReducedMotion = reducedMotion;
 
 function deckStep() {
   const track = $("homeDeckTrack"); if (!track || !track.children.length) return 0;
@@ -1324,8 +1420,14 @@ function deckSetTravelling(on) {
 }
 function deckApply() {
   const track = $("homeDeckTrack"); if (!track) return;
-  track.style.transform = "translate3d(" + deck.x.toFixed(2) + "px, 0, 0)";
+  /* The tilt rides in the same transform as the travel (one compositor
+     property, never a layout read): while the deck is moving the cards lean
+     a few degrees into the motion; settled, the transform is exactly the
+     old translate3d with no rotation. */
+  track.style.transform = "translate3d(" + deck.x.toFixed(2) + "px, 0, 0)" +
+    (deck.tilt ? " rotate(" + deck.tilt.toFixed(2) + "deg)" : "");
   deckUpdateDots();
+  deckUpdatePanel();
 }
 function deckUpdateDots() {
   const dots = $("homeDeckDots"); if (!dots) return;
@@ -1338,6 +1440,69 @@ function deckUpdateDots() {
     spans[j].style.width = (8 + 14 * (1 - Math.min(1, Math.abs(j - fi)))).toFixed(1) + "px";
   }
 }
+/* Focused-event panel (the turntable's readout): the big name, organiser,
+   date • venue, from-price and Get Tickets CTA for the card the deck is
+   nearest to, plus the "01 / 04" progress readout beside the dots and the
+   prev/next arrow states. Writes happen only when the nearest index
+   changes, so a spring in flight costs no DOM work per frame. */
+function deckUpdatePanel() {
+  if (!deck.n || !deck.step) return;
+  const nearest = Math.max(0, Math.min(deck.n - 1, Math.round(-deck.x / deck.step)));
+  const count = $("homeDeckCount");
+  if (count) count.textContent = String(nearest + 1).padStart(2, "0") + " / " + String(deck.n).padStart(2, "0");
+  const prev = $("homeDeckPrev"), next = $("homeDeckNext");
+  if (prev) prev.disabled = nearest <= 0;
+  if (next) next.disabled = nearest >= deck.n - 1;
+  if (nearest === deck.panelIndex) return;
+  deck.panelIndex = nearest;
+  const ev = (deck.events && deck.events.length ? deck.events : homeEventsList)[nearest];
+  if (!ev) return;
+  $("homeDeckPanelBy").textContent = ev.business_name || "";
+  $("homeDeckPanelName").textContent = ev.name || "";
+  $("homeDeckPanelMeta").textContent = [fmtDate(ev.event_date), ev.start_time, ev.venue].filter(Boolean).join(" • ");
+  $("homeDeckPanelPrice").textContent = ev.from_price != null ? "from " + money(ev.from_price) : "";
+  /* In this event: the focused event's ticket types + prices, read-only.
+     public_events returns them ordered by price; with no types on the
+     record the list simply stays out of the way. */
+  const typesBox = $("homeDeckPanelTypes");
+  if (typesBox) {
+    const all = Array.isArray(ev.types) ? ev.types : [];
+    const tickets = all.filter((t) => !t.is_addon);
+    const show = (tickets.length ? tickets : all).slice(0, 4);
+    const extra = (tickets.length ? tickets : all).length - show.length;
+    typesBox.innerHTML = show.length
+      ? `<div class="deck-types-label">In this event</div>` + show.map((t) =>
+        `<div class="deck-type-row"><span>${esc(t.name)}${t.is_addon ? ` <span class="lt-addon">add-on</span>` : ""}</span><strong>${money(t.price)}</strong></div>`).join("") +
+        (extra > 0 ? `<div class="deck-type-more">+ ${extra} more</div>` : "")
+      : "";
+    typesBox.classList.toggle("hidden", !show.length);
+  }
+  deckPanelTintFor(ev);
+}
+/* Per-event moods: the panel's accent glow cross-fades to the focused
+   event's own flyer tint. The tint comes from the app's existing
+   per-card tint sampler (flyerTint); the cross-fade is opacity only
+   across two stacked glow layers, never a restyle of the page. */
+function deckPanelTintFor(ev) {
+  if (!ev || !ev.flyer_url) { deckApplyPanelTint(""); return; }
+  flyerTint(ev.flyer_url, (c) => {
+    deckApplyPanelTint("radial-gradient(420px 190px at 18% 0%, rgba(" + c.r + "," + c.g + "," + c.b + ",0.30), rgba(" + c.r + "," + c.g + "," + c.b + ",0) 70%), radial-gradient(300px 200px at 95% 110%, rgba(" + c.r + "," + c.g + "," + c.b + ",0.20), rgba(" + c.r + "," + c.g + "," + c.b + ",0) 70%)");
+  });
+}
+function deckApplyPanelTint(css) {
+  const layers = document.querySelectorAll("#homeDeckPanel .deck-glow-layer");
+  if (layers.length < 2) return;
+  const back = layers[1 - deck.glowFront];
+  if (css) back.style.background = css;
+  else back.style.background = "";
+  /* data-tint mirrors the tint for inspection (jsdom drops gradients from
+     the style object, but the background above is what the browser paints). */
+  if (css) back.setAttribute("data-tint", css);
+  else back.removeAttribute("data-tint");
+  layers[deck.glowFront].style.opacity = "0";
+  back.style.opacity = "1";
+  deck.glowFront = 1 - deck.glowFront;
+}
 function deckSpringStep(ts) {
   const now = ts / 1000;
   if (deck._last == null) deck._last = now;
@@ -1346,10 +1511,13 @@ function deckSpringStep(ts) {
   const a = -DECK_SPRING.stiffness * (deck.x - deck.target) - DECK_SPRING.damping * deck.v;
   deck.v += a * dt;
   deck.x += deck.v * dt;
+  /* Cocktail-reel tilt: the deck leans a few degrees into its own velocity
+     while travelling (clamped at ±5°), and settles flat on landing. */
+  deck.tilt = Math.max(-5, Math.min(5, deck.v * 0.004));
   deckApply();
   deckSetTravelling(Math.abs(deck.v) > 20 || Math.abs(deck.x - deck.target) > 2);
   if (Math.abs(deck.v) < 8 && Math.abs(deck.x - deck.target) < 2) {
-    deck.x = deck.target; deck.v = 0;
+    deck.x = deck.target; deck.v = 0; deck.tilt = 0;
     cancelAnimationFrame(deck.raf);
     deck.running = false;
     deckApply();
@@ -1369,7 +1537,7 @@ function deckSpringTo(i, v0) {
   deck.target = -i * deck.step;
   deck.holdToken++;
   if (deckReducedMotion()) {
-    deck.x = deck.target; deck.v = 0; deck.running = false;
+    deck.x = deck.target; deck.v = 0; deck.tilt = 0; deck.running = false;
     deckApply(); deckSetTravelling(false);
     return;
   }
@@ -1392,17 +1560,56 @@ function buildHomeDeck(evs) {
   if (!wrap || !track || !dots) return;
   deckStopSpring();
   deck.x = 0; deck.v = 0; deck.target = 0; deck.from = 0; deck.index = 0;
+  deck.tilt = 0; deck.panelIndex = -1; deck.glowFront = 0;
   deck.n = evs.length;
+  deck.events = evs;
   deck.holdToken++;
   deckSetTravelling(false);
+  /* A filter with no matches still shows the turntable, naming the miss —
+     the panel never keeps a stale event. */
+  if (!evs.length) {
+    track.innerHTML = "";
+    dots.innerHTML = "";
+    dots.classList.add("hidden");
+    const pg = $("homeDeckPager"); if (pg) pg.classList.add("hidden");
+    $("homeDeckPanelBy").textContent = "";
+    $("homeDeckPanelName").textContent = "No events match";
+    $("homeDeckPanelMeta").textContent = "Try another filter.";
+    $("homeDeckPanelPrice").textContent = "";
+    const tb = $("homeDeckPanelTypes");
+    if (tb) { tb.innerHTML = ""; tb.classList.add("hidden"); }
+    deck.n = 0; deck.panelIndex = -1;
+    wrap.classList.remove("hidden");
+    return;
+  }
+  /* The glow layers restart on the house tint for each fresh deck. */
+  document.querySelectorAll("#homeDeckPanel .deck-glow-layer").forEach((l, i) => {
+    l.style.opacity = i === 0 ? "1" : "0";
+    if (i === 1) l.style.background = "";
+  });
   track.innerHTML = evs.map(deckCardHTML).join("");
   track.style.transform = "translate3d(0, 0, 0)";
-  /* One card, no dots, no drag — but the card still taps through. */
+  /* One card, no dots, no drag — but the card still taps through, and the
+     panel still names it. */
   dots.innerHTML = evs.length > 1
-    ? evs.map((_, j) => `<span class="${j === 0 ? "on" : ""}"></span>`).join("")
+    ? evs.map((e, j) => `<button type="button" class="deck-dot ${j === 0 ? "on" : ""}" data-deck-dot="${j}" aria-label="Show event ${j + 1} of ${evs.length}: ${esc(e.name)}"></button>`).join("")
     : "";
   dots.classList.toggle("hidden", evs.length <= 1);
+  const pager = $("homeDeckPager");
+  if (pager) pager.classList.toggle("hidden", evs.length <= 1);
   wrap.classList.remove("hidden");
+  /* Dots turn the deck: tapping one springs the turntable to that event,
+     and the panel follows. */
+  dots.querySelectorAll("[data-deck-dot]").forEach((b) =>
+    b.addEventListener("click", () => deckSpringTo(Number(b.getAttribute("data-deck-dot")), 0)));
+  const prev = $("homeDeckPrev"), next = $("homeDeckNext");
+  if (prev) prev.onclick = () => deckSpringTo(deck.index - 1, 0);
+  if (next) next.onclick = () => deckSpringTo(deck.index + 1, 0);
+  const cta = $("homeDeckPanelCta");
+  if (cta) cta.onclick = () => {
+    const ev = (deck.events && deck.events.length ? deck.events : homeEventsList)[deck.panelIndex];
+    if (ev) goStore(ev.slug);
+  };
   track.querySelectorAll("[data-deck-slug]").forEach((card) =>
     card.addEventListener("click", () => goStore(card.getAttribute("data-deck-slug"))));
   /* A drag must not leak a tap: swallow the click that follows a drag. */
@@ -1435,6 +1642,9 @@ function deckAttachDrag(track) {
     const dx = e.clientX - startX;
     const dt = now - lastT;
     if (dt > 0) vel = (e.clientX - lastX) / dt; /* px per ms */
+    /* Lean into the drag: the deck tilts a few degrees with the pointer's
+       step, capped at ±5°. Reduced motion stays flat. */
+    if (!reducedMotion()) deck.tilt = Math.max(-5, Math.min(5, (e.clientX - lastX) * 0.12));
     lastX = e.clientX; lastT = now;
     moved = Math.max(moved, Math.abs(dx));
     let x = startTrackX + dx;
@@ -1478,6 +1688,7 @@ function deckAttachDrag(track) {
     deckStopSpring();
     deck.x = -deck.index * deck.step;
     deck.target = deck.x;
+    deck.tilt = 0;
     deckApply();
   });
 }
@@ -1792,7 +2003,7 @@ function renderShopTypes() {
       const card = box.querySelector('[data-type-card="' + id + '"]');
       if (card) card.classList.toggle("has-qty", shopCart[id] > 0);
       if (shopTypeSheetId === id) syncShopTypeSheetQty();
-      updateShopSummary();
+      shopQtyBump(id, Number(d), b);
     })));
   // Tapping a ticket card grows its detail sheet; stepper taps stay on the card.
   [$("shopTypes"), $("shopAddons")].forEach((box) => box.querySelectorAll("[data-type-card]").forEach((card) =>
@@ -1804,6 +2015,44 @@ function renderShopTypes() {
     card.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShopTypeSheet(card.getAttribute("data-type-card")); }
     })));
+  /* Choice cards (premium swatch pattern): each card leans a few degrees
+     toward the pointer and settles flat when it leaves; the press-down
+     is the existing :active scale. Transform only, no layout. */
+  [$("shopTypes"), $("shopAddons")].forEach((box) => box.querySelectorAll("[data-type-card]").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      if (reducedMotion()) return;
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      card.style.setProperty("--ry", (px * 7).toFixed(2) + "deg");
+      card.style.setProperty("--rx", (-py * 7).toFixed(2) + "deg");
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.setProperty("--rx", "0deg");
+      card.style.setProperty("--ry", "0deg");
+    });
+  }));
+  applyShopTypeTints();
+}
+
+/* Per-type tints (premium swatch pattern: each card takes the colours of
+   its own shade): the event flyer's tint family, stepped round the wheel
+   so each type is distinct. Applied as a --type-hue variable the CSS
+   reads; without a flyer the cards keep the house gradient. */
+function applyShopTypeTints(baseHue) {
+  const cards = document.querySelectorAll("#shopTypes [data-type-card], #shopAddons [data-type-card]");
+  if (!cards.length) return;
+  if (baseHue == null) {
+    if (shopEvent && shopEvent.flyer_url) {
+      flyerTint(shopEvent.flyer_url, (c) => applyShopTypeTints(Math.round(c.h)));
+    }
+    return;
+  }
+  cards.forEach((card, i) => {
+    card.style.setProperty("--type-hue", String((baseHue + i * 47) % 360));
+    card.classList.add("has-tint");
+  });
 }
 
 /* Ticket detail sheet (Zee Palm reel): the sheet grows out of the tapped
@@ -1841,14 +2090,14 @@ function syncShopTypeSheetQty() {
     ? q + " × " + t.name + " — " + money(Number(t.price) * q)
     : "Tap + to add this ticket to your order.";
 }
-function setShopTypeSheetQty(d) {
+function setShopTypeSheetQty(d, sourceEl) {
   if (!shopTypeSheetId) return;
   shopCart[shopTypeSheetId] = Math.min(20, Math.max(0, (shopCart[shopTypeSheetId] || 0) + d));
   const el = $("qty-" + shopTypeSheetId); if (el) el.textContent = shopCart[shopTypeSheetId];
   const card = document.querySelector('[data-type-card="' + shopTypeSheetId + '"]');
   if (card) card.classList.toggle("has-qty", shopCart[shopTypeSheetId] > 0);
   syncShopTypeSheetQty();
-  updateShopSummary();
+  shopQtyBump(shopTypeSheetId, d, sourceEl);
 }
 function closeShopTypeSheet() {
   const sheet = $("shopTypeSheet");
@@ -1873,27 +2122,105 @@ function shopTotalCalc() {
   return shopLines().reduce((s, l) => s + Number(l.type.price) * l.qty, 0);
 }
 
+/* The live ticket (premium build-your-own pattern): the order summary is
+   a perforated ticket in the app's ticket/notch language. Each picked
+   type is a line with a ×n badge once qty > 1 and its line total; a
+   dashed tear with side notches separates the lines from the live total;
+   the header carries a pip per ticket picked plus the count.
+   Presentation only — the order it carries into submit is exactly the
+   old summary's (same lines, same RPC, same confirmation). */
+let shopDropTypeId = null; /* the type whose line just dropped onto the ticket */
 function updateShopSummary() {
   const lines = shopLines();
   const total = shopTotalCalc();
   const planPct = shopEvent && shopEvent.plan_pct ? Number(shopEvent.plan_pct) : null;
-  let html = lines.length
-    ? lines.map((l) => `<div class="breakdown-row"><span>${l.qty} × ${esc(l.type.name)}</span><strong>${money(Number(l.type.price) * l.qty)}</strong></div>`).join("")
-    : "<p class=\"muted\">Choose your tickets above.</p>";
+  const totalQty = lines.reduce((s, l) => s + l.qty, 0);
+  const pips = totalQty
+    ? Array.from({ length: Math.min(totalQty, 10) }, () => "<i></i>").join("") +
+      (totalQty > 10 ? "<em>+" + (totalQty - 10) + "</em>" : "")
+    : "";
+  let html = `<div class="live-ticket-head"><span class="live-ticket-title">Your ticket</span>` +
+    `<span class="live-ticket-pips" data-pips="${totalQty}">${pips}<b>${totalQty} ticket${totalQty === 1 ? "" : "s"}</b></span></div>`;
   if (lines.length) {
-    html += `<div class="breakdown-row total-row"><span>Total</span><strong>${money(total)}</strong></div>`;
+    html += `<div class="live-ticket-lines">` + lines.map((l) => {
+      const dropping = l.type.id === shopDropTypeId ? " is-dropping" : "";
+      const badge = l.qty > 1 ? `<span class="lt-qty">×${l.qty}</span>` : "";
+      return `<div class="live-ticket-line${dropping}" data-ticket-line="${esc(l.type.id)}"><span class="lt-name">${esc(l.type.name)}${l.type.is_addon ? ` <span class="lt-addon">add-on</span>` : ""}${badge}</span><strong>${money(Number(l.type.price) * l.qty)}</strong></div>`;
+    }).join("") + `</div>` +
+      `<div class="live-ticket-perf" aria-hidden="true"></div>` +
+      `<div class="live-ticket-total"><span>Total</span><strong>${money(total)}</strong></div>`;
     if (planPct) {
       const dep = Math.round(total * planPct) / 100;
       html += `<p class="plan-note">Payment plan: pay a deposit of <strong>${money(dep)}</strong> (${planPct}%) to book, and the balance of <strong>${money(total - dep)}</strong> after — the organiser tracks it for you.</p>`;
     }
+  } else {
+    html += "<p class=\"muted\">Choose your tickets above.</p>";
   }
   $("shopSummary").innerHTML = html;
+  shopDropTypeId = null; /* the drop plays once, on the render that follows the tap */
   const submitBtn = document.querySelector("#shopForm button[type=submit]");
   // Never overwrite the button while it is mid-animation (spinner/tick):
   // its label is restored when the animation finishes.
   if (submitBtn && !submitBtn.classList.contains("is-working") && !submitBtn.classList.contains("is-done"))
     submitBtn.textContent = lines.length ? "Place order \u2022 " + money(total) : "Place order";
   updateSteps(lines.length ? 2 : 1);
+}
+
+/* Fly-to-ticket (premium fly-to-cart pattern, destination the live
+   ticket): when the buyer taps + a small ticket token arcs from the
+   ticket-type card to the live ticket and shrinks onto it; on landing
+   the ticket pops once. Reduced motion just adds — no flight. Layout is
+   read once at take-off (the pattern's own rule), the flight itself is
+   transform and opacity only. */
+function flyToTicket(sourceEl, typeId) {
+  const target = $("shopSummary");
+  if (!sourceEl || !target) return;
+  if (reducedMotion()) return;
+  let s, t;
+  try {
+    s = sourceEl.getBoundingClientRect();
+    t = target.getBoundingClientRect();
+  } catch (e) { return; }
+  if (!s || !t || !s.width || !t.width) return;
+  const type = (shopEvent && shopEvent.types || []).find((x) => x.id === typeId);
+  const tok = document.createElement("div");
+  tok.className = "fly-token";
+  tok.innerHTML = `<span class="fly-token-initial">${esc(((type && type.name) || "?").trim().charAt(0).toUpperCase())}</span><span class="fly-token-name">${esc(type ? type.name : "")}</span>`;
+  document.body.appendChild(tok);
+  const p0 = { x: s.left + s.width / 2, y: s.top + s.height / 2 };
+  const p2 = { x: t.left + t.width / 2, y: t.top + Math.min(44, t.height / 2) };
+  const lift = Math.max(70, Math.min(220, Math.abs(p2.y - p0.y) * 0.35 + 60));
+  const p1 = { x: (p0.x + p2.x) / 2, y: Math.min(p0.y, p2.y) - lift };
+  const at = (p, r, sc) => "translate(" + p.x.toFixed(1) + "px, " + p.y.toFixed(1) + "px) translate(-50%, -50%) rotate(" + r + "deg) scale(" + sc + ")";
+  const mid = { x: (p0.x + 2 * p1.x + p2.x) / 4, y: (p0.y + 2 * p1.y + p2.y) / 4 };
+  const land = () => { tok.remove(); popLiveTicket(); };
+  if (typeof tok.animate === "function") {
+    const anim = tok.animate([
+      { transform: at(p0, 0, 1), opacity: 1 },
+      { transform: at(mid, 10, 0.85), opacity: 1, offset: 0.5 },
+      { transform: at(p2, 0, 0.55), opacity: 1 }
+    ], { duration: 620, easing: "cubic-bezier(.22, 1, .36, 1)" });
+    if (anim) anim.onfinish = land;
+    setTimeout(() => { if (tok.isConnected) land(); }, 750);
+  } else {
+    land();
+  }
+}
+function popLiveTicket() {
+  const t = $("shopSummary");
+  if (!t) return;
+  t.classList.remove("is-popping");
+  void t.offsetWidth;
+  t.classList.add("is-popping");
+}
+/* One place where a quantity change reaches the summary: a rise drops the
+   type onto the ticket (line drop + flight); a fall just re-renders. */
+function shopQtyBump(id, delta, sourceEl) {
+  if (delta > 0) {
+    shopDropTypeId = id;
+    flyToTicket(sourceEl, id);
+  }
+  updateShopSummary();
 }
 
 /* Add-to-calendar (.ics) built locally — event times are free text like
