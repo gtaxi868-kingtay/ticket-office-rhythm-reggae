@@ -863,6 +863,7 @@ function fillEventForm(id) {
   flyerDataUrl = e.flyer_url || ""; flyerTouched = false;
   $("evFlyerPreview").classList.toggle("hidden", !e.flyer_url);
   if (e.flyer_url) $("evFlyerPreview").src = e.flyer_url;
+  if ($("evFlyerNote")) $("evFlyerNote").classList.add("hidden");
   $("evFlyerRemove").classList.toggle("hidden", !e.flyer_url);
   $("evCancel").classList.remove("hidden");
   fillExtras(e);
@@ -874,15 +875,87 @@ function resetEventForm() {
   $("evPrefix").disabled = false;
   flyerDataUrl = ""; flyerTouched = false;
   $("evFlyerPreview").classList.add("hidden"); $("evFlyerRemove").classList.add("hidden");
+  if ($("evFlyerNote")) $("evFlyerNote").classList.add("hidden");
   $("evCancel").classList.add("hidden");
   fillExtras(null);
 }
 
-/* Flyer handling: the picked image is downscaled to max 1200px wide JPEG and
-   sent as a data URL (simplest deploy path — no Storage bucket needed).
-   For a crisper poster, Taylor can instead upload the file to Supabase
-   Storage and paste the public URL — update_event accepts any URL.
-   The poster is only ever displayed at natural ratio (never cropped). */
+/* Flyer handling: the picked image is separated from any uniform border
+   baked around the artwork (Taylor, 15 Dec 2026: "the code has to
+   seperate it cleanly when a person uploads"), downscaled to max 1200px
+   wide and sent as a data URL (simplest deploy path — no Storage bucket
+   needed, and no schema change: the trimmed artwork itself is what the
+   existing flyer_url column stores, so its aspect is known from the
+   stored image at render). For a crisper poster, Taylor can instead
+   upload the file to Supabase Storage and paste the public URL —
+   update_event accepts any URL; a pasted URL bypasses this separation.
+   The poster is only ever displayed at natural ratio (never cropped).
+   EXIF orientation: the <img> decode applies it (image-orientation
+   defaults to from-image), so naturalWidth/Height and the canvas draw
+   are already the oriented artwork, exactly as the old flow relied on. */
+
+/* Conservative border separation, pure and testable: given RGBA pixels,
+   find the artwork rectangle inside a uniform/near-uniform or fully
+   transparent border, or return null (store the image untouched).
+   Guards, in order: at least three corners must agree on one border
+   colour (artwork touching the edges, or a gradient border, disagrees
+   and is left alone); a border row/column must be >=99.9% that colour
+   (sparse artwork of a similar colour stops the scan, it is not eaten);
+   the border must be meaningful on both of an opposite pair (a single
+   design band is never trimmed); no side may trim past 40% of its
+   dimension (a mostly-uniform image is left alone, not hollowed out);
+   a 2px guard of border stays so JPEG halo at the artwork edge is
+   never clipped. */
+function flyerTrimRect(data, w, h) {
+  if (!data || w < 40 || h < 40) return null;
+  const px = (x, y) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
+  const corner = (cx, cy) => { /* 3x3 average: one noisy pixel cannot veto */
+    let r = 0, g = 0, b = 0, a = 0, n = 0;
+    for (let y = Math.max(0, cy - 1); y <= Math.min(h - 1, cy + 1); y++)
+      for (let x = Math.max(0, cx - 1); x <= Math.min(w - 1, cx + 1); x++) {
+        const p = px(x, y); r += p[0]; g += p[1]; b += p[2]; a += p[3]; n++;
+      }
+    return [r / n, g / n, b / n, a / n];
+  };
+  const TOL = 18;
+  const same = (p, q) => (p[3] <= 8 && q[3] <= 8) ||
+    (p[3] > 240 && q[3] > 240 &&
+     Math.abs(p[0] - q[0]) <= TOL && Math.abs(p[1] - q[1]) <= TOL && Math.abs(p[2] - q[2]) <= TOL);
+  const corners = [corner(0, 0), corner(w - 1, 0), corner(0, h - 1), corner(w - 1, h - 1)];
+  let bg = null;
+  for (const c of corners) if (corners.filter((o) => same(c, o)).length >= 3) { bg = c; break; }
+  if (!bg) return null;
+  const isBg = (x, y) => same(px(x, y), bg);
+  const rowBorder = (y, x0, x1) => {
+    let miss = 0; const allow = Math.max(1, Math.floor((x1 - x0 + 1) * 0.001));
+    for (let x = x0; x <= x1; x++) if (!isBg(x, y) && ++miss > allow) return false;
+    return true;
+  };
+  const colBorder = (x, y0, y1) => {
+    let miss = 0; const allow = Math.max(1, Math.floor((y1 - y0 + 1) * 0.001));
+    for (let y = y0; y <= y1; y++) if (!isBg(x, y) && ++miss > allow) return false;
+    return true;
+  };
+  const capX = Math.floor(w * 0.4), capY = Math.floor(h * 0.4);
+  let top = 0; while (top < capY && rowBorder(top, 0, w - 1)) top++;
+  let bottom = 0; while (bottom < capY && rowBorder(h - 1 - bottom, 0, w - 1)) bottom++;
+  if (top >= capY || bottom >= capY) return null; /* border past the cap: suspicious, leave it */
+  let left = 0; while (left < capX && colBorder(left, top, h - 1 - bottom)) left++;
+  let right = 0; while (right < capX && colBorder(w - 1 - right, top, h - 1 - bottom)) right++;
+  if (left >= capX || right >= capX) return null;
+  const minY = Math.max(4, Math.round(h * 0.015)), minX = Math.max(4, Math.round(w * 0.015));
+  const pairY = top >= minY && bottom >= minY, pairX = left >= minX && right >= minX;
+  if (!pairY && !pairX) return null; /* no opposite pair: not a baked border */
+  if (!pairY) { top = 0; bottom = 0; }
+  if (!pairX) { left = 0; right = 0; }
+  const guard = 2;
+  const x = Math.max(0, left - guard), y = Math.max(0, top - guard);
+  const width = w - x - Math.max(0, right - guard), height = h - y - Math.max(0, bottom - guard);
+  if (width < w * 0.2 || height < h * 0.2) return null;
+  return { x, y, width, height };
+}
+window.__flyerTrimRect = flyerTrimRect; /* verify handle, like __loadVendor */
+
 function handleFlyerFile(file) {
   if (!file) return;
   if (!/^image\//.test(file.type)) { showErr("evError", "That file is not an image."); return; }
@@ -892,12 +965,47 @@ function handleFlyerFile(file) {
     const cv = document.createElement("canvas");
     cv.width = Math.round(img.naturalWidth * scale);
     cv.height = Math.round(img.naturalHeight * scale);
-    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-    flyerDataUrl = cv.toDataURL("image/jpeg", 0.86);
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    /* Separate the artwork from a baked border before storage; the
+       preview below shows exactly what will be stored. A canvas the
+       browser will not read back (should not happen for a local file)
+       falls through untrimmed rather than losing the flyer. */
+    let out = cv, trimmed = false;
+    try {
+      const rect = flyerTrimRect(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+      if (rect && (rect.width < cv.width || rect.height < cv.height)) {
+        const cut = document.createElement("canvas");
+        cut.width = rect.width; cut.height = rect.height;
+        cut.getContext("2d").drawImage(cv, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+        out = cut; trimmed = true;
+      }
+    } catch (e) { /* unreadable canvas: store untrimmed */ }
+    /* Transparency inside the artwork survives: JPEG would flatten it
+       onto black, so an alpha flyer stores as WebP (PNG where WebP
+       encode is unsupported). Opaque artwork keeps the house JPEG. */
+    let hasAlpha = false;
+    try {
+      const d = out.getContext("2d").getImageData(0, 0, out.width, out.height).data;
+      for (let i = 3; i < d.length; i += 16) if (d[i] < 250) { hasAlpha = true; break; }
+    } catch (e) { /* assume opaque */ }
+    if (hasAlpha) {
+      flyerDataUrl = out.toDataURL("image/webp", 0.9);
+      if (!flyerDataUrl.startsWith("data:image/webp")) flyerDataUrl = out.toDataURL("image/png");
+    } else {
+      flyerDataUrl = out.toDataURL("image/jpeg", 0.86);
+    }
     flyerTouched = true;
     $("evFlyerPreview").src = flyerDataUrl;
     $("evFlyerPreview").classList.remove("hidden");
     $("evFlyerRemove").classList.remove("hidden");
+    const note = $("evFlyerNote");
+    if (note) {
+      note.textContent = trimmed
+        ? "Border trimmed — the artwork itself fills the frame."
+        : "Artwork fills the frame as uploaded.";
+      note.classList.remove("hidden");
+    }
     URL.revokeObjectURL(img.src);
   };
   img.onerror = () => showErr("evError", "Could not read that image.");
@@ -1101,6 +1209,7 @@ function wire() {
   $("evFlyerRemove").addEventListener("click", () => {
     flyerDataUrl = ""; flyerTouched = true;
     $("evFlyerPreview").classList.add("hidden"); $("evFlyerRemove").classList.add("hidden");
+    if ($("evFlyerNote")) $("evFlyerNote").classList.add("hidden");
   });
   $("typeForm").addEventListener("submit", saveType);
 
@@ -1395,40 +1504,107 @@ function tintCard(el, url) {
   });
 }
 
-/* Vertical ticket stub (Taylor, 13 Dec 2026): every event card — home
-   deck, home swipe rail and buyer-shop swipe rail — is a portrait ticket stub. The
-   flyer sits WHOLE in the top half (object-fit: contain over a blurred
-   saturated copy of itself, never cropped, covered or dimmed); below a
-   dashed perforation with real half-round notches cut from both edges
-   (a mask on .stub-shell, never painted dots) the bottom half carries
-   the organiser, event name, date, venue and the Buy/Get Tickets
-   control on a near-black base. One builder for all three surfaces so
-   the stub can never drift between them. */
+/* Vertical ticket stub (Taylor, 13 Dec 2026; frame refinement 15 Dec):
+   every event card — home deck, home swipe rail and buyer-shop swipe
+   rail — is a portrait ticket stub whose top frame MEETS the artwork:
+   the frame takes the flyer's own aspect ratio, so the flyer fills it
+   edge-to-edge, whole, never cropped, stretched, covered or dimmed,
+   with no blurred side fill (the ambient copy is gone). Below a dashed
+   perforation with real half-round notches cut from both edges (a mask
+   on .stub-shell, never painted dots) the bottom carries the event
+   title and the Buy/Get Tickets control only, on a near-black base —
+   organiser, date, venue and price live on the turntable panel and the
+   order form, not on the stub. One builder for all three surfaces so
+   the stub can never drift between them.
+   Aspect is derived from the stored image at render (naturalWidth /
+   naturalHeight; no schema field exists for it) and cached per URL, so
+   a rebuild after search/filter frames instantly with no layout shift.
+   Until a flyer first loads the frame holds the house default ratio.
+   A flyer stored before upload separation existed may carry a baked
+   border as part of the image; the frame meets that stored image, so
+   the border remains until the organiser re-uploads.
+   A flyer URL that fails to load falls back to the no-flyer monogram
+   on the house frame (repair, 15 Dec 2026) — never a broken image.
+   The failed URL is remembered for the session, so a rebuild after
+   search/filter renders the monogram at once instead of retrying the
+   dead URL on every surface; a fresh page load retries it, so a
+   transient failure can still recover. */
+const flyerAspectCache = new Map();
+const flyerFailCache = new Set();
 function eventStubHTML(e, opts) {
   /* The first two stubs are on screen (focused + peek); the rest of the
-     line-up loads as it approaches. The ambient copy is decoration over
-     the same URL, so it always rides lazy/low behind the flyer itself. */
+     line-up loads as it approaches. */
   const eager = (opts.idx || 0) <= 1;
-  const media = e.flyer_url
-    ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true" loading="lazy" decoding="async" fetchpriority="low"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer" ${eager ? 'loading="eager"' : 'loading="lazy"'} decoding="async">`
+  const broken = !!e.flyer_url && flyerFailCache.has(e.flyer_url);
+  const ar = e.flyer_url && !broken ? flyerAspectCache.get(e.flyer_url) : null;
+  const media = e.flyer_url && !broken
+    ? `<img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer" ${eager ? 'loading="eager"' : 'loading="lazy"'} decoding="async">`
     : `<div class="pick-noimg" aria-hidden="true">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`;
-  /* Narrow rail stubs drop the year so the full day + start time fits
-     without an ellipsis; the wide deck stub keeps the full date. */
-  const when = [opts.compact ? fmtDate(e.event_date).replace(/\s+\d{4}$/, "") : fmtDate(e.event_date), e.start_time]
-    .filter(Boolean).join(" \u2022 ");
-  return `<div class="pick-card stub-card${opts.cls ? " " + opts.cls : ""}" ${opts.attrs} role="button" tabindex="0" aria-label="${esc(opts.aria)}">
+  return `<div class="pick-card stub-card${opts.cls ? " " + opts.cls : ""}" ${opts.attrs}${ar ? ` style="--flyer-ar:${ar}"` : ""} role="button" tabindex="0" aria-label="${esc(opts.aria)}">
       <div class="stub-shell">
         <div class="stub-top"><div class="pick-media">${media}</div></div>
         <div class="stub-perf" aria-hidden="true"></div>
         <div class="pick-body stub-bottom">
-          <div class="pick-by stub-by">${opts.by}</div>
           <div class="pick-title stub-title">${esc(e.name)}</div>
-          <div class="pick-meta stub-meta"><span>${esc(when)}</span></div>
-          <div class="pick-meta stub-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " \u00b7 " + e.sold + " going" : ""}</span></div>
           <button type="button" class="pick-cta stub-cta" tabindex="-1">${opts.cta}</button>
         </div>
       </div>
     </div>`;
+}
+/* Frame each stub to its flyer as the image lands: one CSS variable on
+   the card, no measurement reads, no per-frame work. Cached aspects
+   (above) mean only a flyer's first-ever load can move its frame, and
+   bottoms stay aligned through it (tracks align to the bottom).
+   A failed flyer swaps to the monogram in place: the aspect variable
+   is removed (house frame returns), any cached aspect for the URL is
+   dropped and the URL joins the session fail cache. The swap is
+   one-shot and removes the <img>, so no error can loop; bottoms and
+   perforations stay put (fixed bottom, flex-end tracks) — only the
+   top steps back to the default frame, exactly as a no-flyer stub. */
+function bindStubFlyers(root) {
+  if (!root) return;
+  root.querySelectorAll(".stub-card .pick-flyer").forEach((img) => {
+    const card = img.closest(".stub-card");
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      const url = img.getAttribute("src");
+      if (url) {
+        flyerAspectCache.delete(url);
+        if (flyerFailCache.size >= 64 && !flyerFailCache.has(url))
+          flyerFailCache.delete(flyerFailCache.values().next().value);
+        flyerFailCache.add(url);
+      }
+      if (card) card.style.removeProperty("--flyer-ar");
+      const title = card ? card.querySelector(".stub-title") : null;
+      const mono = document.createElement("div");
+      mono.className = "pick-noimg";
+      mono.setAttribute("aria-hidden", "true");
+      mono.textContent = ((title && title.textContent) || "?").trim().charAt(0).toUpperCase() || "?";
+      img.replaceWith(mono);
+    };
+    const apply = () => {
+      if (settled) return;
+      if (!img.naturalWidth || !img.naturalHeight) { fail(); return; }
+      settled = true;
+      const ar = Math.round((img.naturalWidth / img.naturalHeight) * 10000) / 10000;
+      const url = img.getAttribute("src");
+      if (flyerAspectCache.size >= 64 && !flyerAspectCache.has(url))
+        flyerAspectCache.delete(flyerAspectCache.keys().next().value);
+      flyerAspectCache.set(url, ar);
+      if (card) card.style.setProperty("--flyer-ar", String(ar));
+    };
+    if (img.complete && img.naturalWidth) apply();
+    else {
+      img.addEventListener("load", apply, { once: true });
+      img.addEventListener("error", fail, { once: true });
+      /* Already finished and empty before binding (a cached 404):
+         complete with no natural size is a failure, not a pending
+         load — a deferred lazy flyer reports complete=false. */
+      if (img.complete && img.getAttribute("src")) fail();
+    }
+  });
 }
 
 async function openHome() {
@@ -1462,12 +1638,11 @@ async function openHome() {
     `<div class="seg">${dot("#FF7A5C", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
   $("homeStats").classList.remove("hidden");
   buildStubRail(homeRail, $("homeEvents"), evs.map((e, i) => eventStubHTML(e, {
-    idx: i, compact: true,
+    idx: i,
     cls: "rail-card",
     attrs: `data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}"`,
     aria: "Get tickets for " + e.name,
-    by: esc(e.business_name),
-    cta: "Get Tickets" + (e.from_price != null ? " \u00b7 " + money(e.from_price) : "")
+    cta: "Get Tickets"
   })).join(""));
   $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
     b.addEventListener("click", () => goStore(b.dataset.store)));
@@ -1612,15 +1787,13 @@ function swipeSpringStep(s, hooks, ts) {
     cancelAnimationFrame(s.raf);
     s.running = false;
     hooks.apply();
-    /* Follow-through: the stub has landed, but the blur/blank holds a beat
-       longer, then the info comes back. A new drag or spring cancels it. */
-    const token = ++s.holdToken;
-    setTimeout(() => {
-      if (token === s.holdToken && !s.running && !s.dragging) {
-        hooks.setTravelling(false);
-        if (hooks.onSettled) hooks.onSettled();
-      }
-    }, 140);
+    /* Focus returns as the stub lands (Taylor, 15 Dec 2026: the image
+       took a step too long to come back into focus): no post-landing
+       hold — the blur/blank clears in the landing frame and the short
+       CSS transition (90ms) is the whole return. */
+    s.holdToken++;
+    hooks.setTravelling(false);
+    if (hooks.onSettled) hooks.onSettled();
     return;
   }
   s.raf = requestAnimationFrame((t) => swipeSpringStep(s, hooks, t));
@@ -1741,8 +1914,7 @@ function deckCardHTML(e, idx) {
     cls: "deck-card",
     attrs: `data-deck-slug="${esc(e.slug)}"`,
     aria: "Get tickets for " + e.name,
-    by: esc(e.business_name),
-    cta: "Get Tickets" + (e.from_price != null ? " \u00b7 from " + money(e.from_price) : "")
+    cta: "Get Tickets"
   });
 }
 function deckSetTravelling(on) {
@@ -1905,6 +2077,7 @@ function buildHomeDeck(evs) {
     if (i === 1) l.style.background = "";
   });
   track.innerHTML = evs.map((e, j) => deckCardHTML(e, j)).join("");
+  bindStubFlyers(track);
   track.style.transform = "translate3d(0, 0, 0)";
   /* One card, no dots, no drag — but the card still taps through, and the
      panel still names it. */
@@ -2083,6 +2256,7 @@ function resetStubRail(rail, keepIndex) {
 function buildStubRail(rail, container, cardsHTML) {
   container.innerHTML = '<div class="rail-track">' + cardsHTML + "</div>";
   rail.track = container.querySelector(".rail-track");
+  bindStubFlyers(rail.track);
   rail.allCards = [...rail.track.querySelectorAll(".rail-card")];
   attachSwipeDrag(rail.track, rail, rail.hooks);
   /* Keyboard: arrows turn the line-up, Enter/Space opens the stub, and
@@ -2346,11 +2520,10 @@ async function openShop() {
   $("shopBiz").textContent = shopData.business_name;
   const evs = shopData.events || [];
   if (evs.length) buildStubRail(shopRail, $("shopEvents"), evs.map((e, i) => eventStubHTML(e, {
-    idx: i, compact: true,
+    idx: i,
     cls: "rail-card",
     attrs: `data-shop-ev="${e.id}"`,
     aria: "Buy tickets for " + e.name,
-    by: (e.types || []).filter((t) => !t.is_addon).map((t) => esc(t.name) + " " + money(t.price)).join(" \u2022 "),
     cta: "Buy Tickets"
   })).join(""));
   else railMessage(shopRail, $("shopEvents"), "<p class=\"muted\">No events are on sale right now.</p>");
