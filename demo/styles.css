@@ -591,14 +591,14 @@ html[data-skin="noir"] #shopForm { padding-bottom: 48px; }
    renders these in its own language. ===== */
 .pick-card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; cursor: pointer; box-shadow: var(--shadow); display: flex; flex-direction: column; text-align: left; transition: transform .12s ease; }
 .pick-card:active { transform: scale(.985); }
-.pick-media { position: relative; height: 148px; background: #E9DDED; overflow: hidden; flex: none; }
-/* Ambient copy on a tiny raster: the layout box is 1/8 of the media in
-   each axis and scaled back up x8 (x1.3 cover bleed included = 10.4),
-   with the blur divided by 8, so the painted blur is the same 18px but
-   the blurred layer rasters at 1/64 the pixels. Same cover crop: the
-   small box keeps the media's aspect ratio. */
-.pick-ambient { position: absolute; left: 43.75%; top: 43.75%; width: 12.5%; height: 12.5%; object-fit: cover; filter: blur(3.2px) saturate(1.32); transform: scale(10.4); opacity: .9; }
-.pick-flyer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pick-media { position: relative; background: #E9DDED; overflow: hidden; flex: none; }
+/* The frame meets the artwork (Taylor, 15 Dec 2026): .pick-media takes
+   the flyer's own aspect ratio (--flyer-ar, set from the stored image
+   at render; house default until it first loads), so the flyer fills
+   the frame edge-to-edge — object-fit: fill only because frame aspect
+   equals image aspect, absorbing sub-pixel rounding with no side gap
+   and no visible stretch. No blurred ambient copy, no side fill. */
+.pick-flyer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .pick-noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 52px; font-weight: 800; color: rgba(26,20,31,.35); background: linear-gradient(150deg, #F6D9EE, #E9DDED); }
 .pick-body { padding: 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .pick-by { font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -858,13 +858,11 @@ html[data-skin="showstopper"]:not([data-theme="night"]) .pick-cta { background: 
 .deck-track:active { cursor: grabbing; }
 .deck-card { flex: 0 0 86%; user-select: none; -webkit-user-select: none; }
 .deck-card img { -webkit-user-drag: none; pointer-events: none; }
-.deck-card .pick-media { height: 200px; }
-.deck-card .pick-flyer, .deck-card .pick-ambient { transition: filter .18s ease, transform .18s ease; }
-.deck-card .pick-body { transition: opacity .18s ease; }
-/* travelling: the flyer smears sideways and the info blanks; on landing
-   the info comes back (the JS holds .travelling ~140ms past the settle). */
+.deck-card .pick-flyer { transition: filter .09s ease-out, transform .09s ease-out; }
+.deck-card .pick-body { transition: opacity .09s ease-out; }
+/* travelling: the flyer smears sideways and the words blank; focus
+   returns in the landing frame (no JS hold) over the 90ms transition. */
 .home-deck.travelling .deck-card.is-near .pick-flyer { filter: url(#deckHBlur); transform: scaleX(1.04); }
-.home-deck.travelling .deck-card.is-near .pick-ambient { filter: url(#deckHBlur); transform: scale(10.4) scaleX(1.04); }
 .home-deck.travelling .deck-card .pick-body { opacity: 0; }
 .deck-dots { display: flex; gap: 6px; justify-content: center; padding: 2px 0 6px; }
 .deck-dots span { width: 8px; height: 8px; border-radius: 999px; background: #CBD3EA; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .3s ease; }
@@ -1264,14 +1262,38 @@ html[data-skin="noir"] .live-ticket-perf::after {
    Colours are stub variables:
    Show Stopper speaks coral on near-black, every other skin and
    night mode render the same stub in their own language.
-   Geometry: shell aspect 5/8 (portrait), perforation at 54% — the
-   flyer half is the larger half, the information half still holds
-   organiser, name (two lines), date, venue and the control.
+   Geometry (15 Dec 2026, frame meets artwork): the slot width is fixed
+   per surface (step/peek unchanged), the frame height derives from the
+   flyer's aspect, capped per surface — past the cap the shell narrows
+   inside its slot instead of cropping or stretching, so the artwork
+   is always exact. The bottom is a fixed height (title, two lines
+   reserved, + control pinned), tracks align to the bottom, so stub
+   bottoms and perforations line up across a rail/deck whatever the
+   flyer shapes; only the tops step. An extreme portrait flyer hits
+   the shell minimum width (title/control stay readable) and its frame
+   centres with coral sides — the one named trade, never a crop. The
+   deck minimum is 180px (was 210px): at 540x1400 the side columns
+   fall from 41.4px to 26.4px while the 24px title keeps its two-line
+   break (144px of text width) and the control stays 144x48px; deck
+   height, slot, step and peek are unchanged, as the frame height is
+   the cap either way. Narrower (172px and under) breaks the title
+   word-by-word, so 180px is the floor.
+   The artwork corners are SQUARE (repair, 15 Dec 2026): a rounded
+   media radius clipped the flyer's literal corner pixels, which the
+   never-cropped rule forbids. The rim is 8px, not 6px, so the square
+   corner (8,8) sits inside the shell's 26px top arc — at a 6px rim
+   the shell's own rounded corner would still bite ~3px off the
+   artwork corner. No artwork pokes outside the shell, and the notch
+   cuts clear the media's bottom corners (8px above the perforation,
+   notch reach 7.6px at that inset).
    ================================================================ */
 .pick-card.stub-card {
   --stub-a: #FF8A5C; --stub-b: #F05537; --stub-c: #C93A20;
   --stub-base: #17100D; --stub-base-2: #0D0908;
-  --stub-cta-text: #FFFFFF; --stub-perf-y: 54%;
+  --stub-cta-text: #FFFFFF;
+  --flyer-ar: 0.85; /* house frame until the flyer's aspect lands */
+  --stub-frame-cap: 260px; --stub-bottom-h: 104px; --stub-min-w: 132px;
+  --stub-shell-w: max(var(--stub-min-w), min(100%, calc(var(--stub-frame-cap) * var(--flyer-ar) + 16px)));
   --stub-glow: 0 16px 26px color-mix(in srgb, var(--stub-b) 32%, transparent),
                0 4px 10px rgba(0, 0, 0, 0.35);
   --stub-glow-focus: 0 24px 36px color-mix(in srgb, var(--stub-b) 58%, transparent),
@@ -1283,7 +1305,9 @@ html[data-skin="noir"] .live-ticket-perf::after {
 }
 /* the glow layers: base always lit, focused cross-fades in on opacity */
 .pick-card.stub-card::before, .pick-card.stub-card::after {
-  content: ""; position: absolute; inset: 0; border-radius: 26px;
+  content: ""; position: absolute; top: 0; bottom: 0;
+  left: 50%; width: var(--stub-shell-w); transform: translateX(-50%);
+  border-radius: 26px;
   pointer-events: none;
 }
 .pick-card.stub-card::before {
@@ -1307,8 +1331,13 @@ html[data-skin="noir"] .live-ticket-perf::after {
 .pick-card.stub-card:active { transform: scale(.985); }
 .pick-card.stub-card:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
 .stub-shell {
-  position: relative; z-index: 1; display: grid; grid-template-rows: var(--stub-perf-y) 0 1fr;
-  aspect-ratio: 5 / 8; border-radius: 26px; overflow: hidden;
+  position: relative; z-index: 1; display: grid;
+  grid-template-rows: auto 0 var(--stub-bottom-h);
+  /* shell width: the slot, narrowed only when the frame cap binds
+     (cap x aspect + rim), never below the readable minimum */
+  width: var(--stub-shell-w);
+  margin-inline: auto;
+  border-radius: 26px; overflow: hidden;
   background:
     linear-gradient(115deg, rgba(255,255,255,0.40), rgba(255,255,255,0) 42%),
     radial-gradient(125% 72% at 50% -12%, rgba(255,255,255,0.38), rgba(255,255,255,0) 55%),
@@ -1318,22 +1347,24 @@ html[data-skin="noir"] .live-ticket-perf::after {
               inset 0 -18px 30px rgba(0,0,0,0.16);
   /* the tear: half-round notches cut from both edges at the perforation */
   -webkit-mask-image:
-    radial-gradient(circle 11px at 0 var(--stub-perf-y), transparent 10.5px, #000 11.5px),
-    radial-gradient(circle 11px at 100% var(--stub-perf-y), transparent 10.5px, #000 11.5px);
+    radial-gradient(circle 11px at 0 calc(100% - var(--stub-bottom-h)), transparent 10.5px, #000 11.5px),
+    radial-gradient(circle 11px at 100% calc(100% - var(--stub-bottom-h)), transparent 10.5px, #000 11.5px);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(circle 11px at 0 var(--stub-perf-y), transparent 10.5px, #000 11.5px),
-    radial-gradient(circle 11px at 100% var(--stub-perf-y), transparent 10.5px, #000 11.5px);
+    radial-gradient(circle 11px at 0 calc(100% - var(--stub-bottom-h)), transparent 10.5px, #000 11.5px),
+    radial-gradient(circle 11px at 100% calc(100% - var(--stub-bottom-h)), transparent 10.5px, #000 11.5px);
   mask-composite: intersect;
 }
-/* top half: the coral frame shows around the flyer window */
-.stub-top { padding: 10px 10px 14px; min-height: 0; }
+/* top: a slim coral rim only — the frame meets the artwork, square
+   corners so no flyer pixel is clipped (8px rim clears the shell arc) */
+.stub-top { padding: 8px 8px 8px; min-height: 0; }
 .stub-top .pick-media {
-  height: 100%; border-radius: 18px;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.22);
+  width: min(100%, calc(var(--stub-frame-cap) * var(--flyer-ar)));
+  aspect-ratio: var(--flyer-ar);
+  margin-inline: auto;
+  border-radius: 0;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.22);
 }
-/* the flyer stays whole — contain over its own blurred ambient copy */
-.stub-top .pick-flyer { object-fit: contain; }
 .stub-top .pick-noimg {
   background: linear-gradient(155deg, rgba(255,255,255,0.28), rgba(0,0,0,0.14)),
               linear-gradient(155deg, var(--stub-a), var(--stub-c));
@@ -1346,23 +1377,19 @@ html[data-skin="noir"] .live-ticket-perf::after {
   border-top: 2px dashed rgba(255,255,255,0.78);
   filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35));
 }
-/* bottom half: near-black information base */
+/* bottom: near-black base, title and control only, fixed height so
+   perforations align across the surface */
 .pick-body.stub-bottom {
   background: linear-gradient(180deg, var(--stub-base), var(--stub-base-2));
-  padding: 13px 15px 15px; gap: 3px; min-height: 0; overflow: hidden;
+  padding: 12px 15px 14px; gap: 8px; min-height: 0; overflow: hidden;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
 }
 .stub-bottom > * { flex: none; }
-.stub-by {
-  color: color-mix(in srgb, var(--stub-a) 72%, #FFFFFF);
-  font-size: 10.5px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase;
-}
 .stub-title {
   color: #FFFFFF; font-size: 16.5px; line-height: 1.14;
+  min-height: calc(2 * 1.14em); /* two lines reserved: bottoms align */
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.stub-meta { color: rgba(255,255,255,0.68); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
-.stub-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-cta.stub-cta {
   background: linear-gradient(135deg, var(--stub-a), var(--stub-b) 62%, var(--stub-c));
   color: var(--stub-cta-text); font-size: 13.5px; font-weight: 800;
@@ -1371,21 +1398,23 @@ html[data-skin="noir"] .live-ticket-perf::after {
               0 8px 18px color-mix(in srgb, var(--stub-b) 45%, transparent);
 }
 
-/* ---- deck geometry: a narrower portrait stub, the next stub peeking ---- */
-.deck-track { gap: 14px; padding: 10px 16px 16px; }
-.deck-card { flex: 0 0 min(74%, 320px); }
-.deck-card .stub-top { padding: 12px 12px 16px; }
-.deck-card .stub-top .pick-media { height: 100%; border-radius: 20px; }
+/* ---- deck geometry: a narrower portrait stub, the next stub peeking.
+   Slot width/step unchanged; frame cap and bottom grow for the deck.
+   Bottoms align across the deck, tops step with the artwork. ---- */
+.deck-track { gap: 14px; padding: 10px 16px 16px; align-items: flex-end; }
+.pick-card.stub-card.deck-card {
+  flex: 0 0 min(74%, 320px);
+  --stub-frame-cap: 330px; --stub-bottom-h: 144px; --stub-min-w: 180px;
+  transform-origin: 50% 100%;
+}
 .deck-card .stub-top .pick-noimg { font-size: 84px; }
-.deck-card .pick-body.stub-bottom { padding: 16px 18px 18px; gap: 4px; }
-.deck-card .stub-by { font-size: 11.5px; }
+.deck-card .pick-body.stub-bottom { padding: 16px 18px 18px; gap: 10px; }
 .deck-card .stub-title { font-size: 24px; }
-.deck-card .stub-meta { font-size: 13.5px; }
 .deck-card .pick-cta.stub-cta { font-size: 15px; padding: 13px 10px; }
 /* travelling: the information blanks but the near-black base stays —
    the stub glides as a blank ticket, then the words land back on it */
 .home-deck.travelling .deck-card .pick-body.stub-bottom { opacity: 1; }
-.deck-card .stub-bottom > * { transition: opacity .18s ease; }
+.deck-card .stub-bottom > * { transition: opacity .09s ease-out; }
 .home-deck.travelling .deck-card .stub-bottom > * { opacity: 0; }
 
 /* ---- rail geometry: the line-up swipes (Taylor, 15 Dec 2026) ----
@@ -1395,22 +1424,22 @@ html[data-skin="noir"] .live-ticket-perf::after {
    27% of room each side lets the neighbours peek in at both edges —
    the swipe is discoverable without a hint. The rail bleeds to the
    screen/card edge like the deck, so a peek is never clipped by page
-   padding. Rail stubs run taller than the deck stub: at this width the
-   bottom half needs the extra length for organiser, a two-line name,
-   date, venue and a one-line control. Vertical room in the track
-   padding is for the focused stub's lift and glow, never clipped. */
+   padding. Frame height follows each flyer (capped); bottoms and
+   perforations align, tops step. Vertical room in the track padding
+   is for the focused stub's lift and glow, never clipped. */
 .stub-rail { overflow: hidden; margin: 0 -16px; }
 #shopEvents.stub-rail { margin: 0 -22px; } /* bleed to the shop card's edge */
 .stub-rail > p { margin: 4px 16px 10px; }
 #shopEvents.stub-rail > p { margin: 4px 22px 10px; }
 .rail-track {
-  display: flex; gap: 14px; padding: 20px 0 26px;
+  display: flex; gap: 14px; padding: 20px 0 26px; align-items: flex-end;
   will-change: transform; touch-action: pan-y; cursor: grab;
 }
 .rail-track:active { cursor: grabbing; }
 .stub-rail.rail-empty .rail-track { display: none; } /* filter matched nothing: no blank band */
 .rail-card {
   flex: 0 0 min(46%, 210px); position: relative;
+  transform-origin: 50% 100%; /* lift scales from the aligned bottom */
   user-select: none; -webkit-user-select: none;
 }
 .rail-card img { -webkit-user-drag: none; pointer-events: none; }
@@ -1418,14 +1447,11 @@ html[data-skin="noir"] .live-ticket-perf::after {
    neighbour settle, lean), so no transition may lag or fight it; the
    focused glow cross-fades on its pseudo-element's opacity instead. */
 .pick-card.stub-card.rail-card { transition: none; }
-.rail-card .stub-shell { aspect-ratio: 10 / 19; }
 .rail-card .pick-body.stub-bottom { padding: 11px 13px 12px; }
 .rail-card .stub-title { font-size: 15.5px; }
-.rail-card .stub-meta { font-size: 11.5px; }
 .rail-card .pick-cta.stub-cta { font-size: 12.5px; padding: 10px 6px; white-space: nowrap; }
-/* shop stubs sit in a narrower card, so they run a touch taller again —
-   a two-line name must never push Buy Tickets out of the bottom half */
-#shopEvents .rail-card .stub-shell { aspect-ratio: 10 / 21; }
+/* shop stubs sit in a narrower card; same bottom, a touch lower cap */
+#shopEvents .rail-card { --stub-frame-cap: 240px; }
 #homeEvents { margin-top: 4px; }
 
 /* ---- life in the stubs: the centred stub lifts, neighbours settle ---- */
@@ -1449,20 +1475,15 @@ html[data-skin="noir"] .live-ticket-perf::after {
    from JS velocity) and smears with the deck's horizontal blur; the
    bottom-half words blank while the near-black base stays, then land
    back on settle — exactly the deck's language. */
-.rail-card .pick-flyer, .rail-card .pick-ambient { transition: filter .18s ease, transform .12s ease-out; }
-.rail-card .stub-bottom > * { transition: opacity .18s ease; }
+.rail-card .pick-flyer { transition: filter .09s ease-out, transform .08s ease-out; }
+.rail-card .stub-bottom > * { transition: opacity .09s ease-out; }
 /* while travelling JS rewrites the parallax every frame, so the transform
    transition stands down (no per-frame retarget); it returns on landing
    and eases the flyer home. Only near stubs carry the SVG smear. */
-.stub-rail.travelling .rail-card.is-near .pick-flyer,
-.stub-rail.travelling .rail-card.is-near .pick-ambient { transition: filter .18s ease; }
+.stub-rail.travelling .rail-card.is-near .pick-flyer { transition: filter .09s ease-out; }
 .stub-rail.travelling .rail-card.is-near .pick-flyer {
   filter: url(#deckHBlur);
   transform: translateX(var(--rail-parallax, 0px)) scaleX(1.04);
-}
-.stub-rail.travelling .rail-card.is-near .pick-ambient {
-  filter: url(#deckHBlur);
-  transform: translateX(var(--rail-parallax, 0px)) scale(10.4) scaleX(1.04);
 }
 .stub-rail.travelling .rail-card .stub-bottom > * { opacity: 0; }
 
@@ -1530,13 +1551,9 @@ html[data-theme="night"] .pick-card.stub-card {
   .deck-card .stub-bottom > *, .rail-card .stub-bottom > * { transition: none; }
   .rail-card { transform: none !important; opacity: 1 !important; }
   .rail-card .stub-shell::after { animation: none; opacity: 0; }
-  .rail-card .pick-flyer, .rail-card .pick-ambient { transition: none; }
+  .rail-card .pick-flyer { transition: none; }
   .stub-rail.travelling .rail-card.is-near .pick-flyer,
   .home-deck.travelling .deck-card.is-near .pick-flyer { filter: none; transform: none; }
-  .stub-rail.travelling .rail-card.is-near .pick-ambient,
-  .home-deck.travelling .deck-card.is-near .pick-ambient {
-    filter: blur(3.2px) saturate(1.32); transform: scale(10.4);
-  }
   .stub-rail.travelling .rail-card .stub-bottom > *,
   .home-deck.travelling .deck-card .stub-bottom > * { opacity: 1; }
 }
