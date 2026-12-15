@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="coral" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF7A5C"/><stop offset=".55" stop-color="#F05537"/><stop offset="1" stop-color="#C93A20"/>
+    </linearGradient>
+
+    <pattern id="gfacet" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="26" stroke="#8AA0C0" stroke-width="2" opacity="0.9"/>
+      <line x1="13" y1="0" x2="13" y2="26" stroke="#8AA0C0" stroke-width="2" opacity="0.9"/>
+    </pattern>
+    <pattern id="gfacet2" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <line x1="0" y1="0" x2="0" y2="26" stroke="#8AA0C0" stroke-width="2" opacity="0.9"/>
+      <line x1="13" y1="0" x2="13" y2="26" stroke="#8AA0C0" stroke-width="2" opacity="0.9"/>
+    </pattern>
+    <clipPath id="ggclip"><path d="M60,0 H270 Q330,0 330,60 V258 Q330,318 270,318 H60 Q0,318 0,258 V60 Q0,0 60,0 Z M101,236 L106,100 L307,102 L309,126 L303,131 L169,128 L170,205 L219,205 L223,220 L220,236 L170,235 L169,241 Z" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <rect x="8" y="8" width="1008" height="1008" rx="224" fill="url(#coral)"/>
+  <g transform="translate(192,203) scale(1.939)">
+
+  <path d="M60,0 H270 Q330,0 330,60 V258 Q330,318 270,318 H60 Q0,318 0,258 V60 Q0,0 60,0 Z M101,236 L106,100 L307,102 L309,126 L303,131 L169,128 L170,205 L219,205 L223,220 L220,236 L170,235 L169,241 Z" fill="#14142E" fill-rule="evenodd"/>
+  <rect x="170" y="128" width="160" height="60" fill="#23234A" stroke="#8AA0C0" stroke-width="2.5"/>
+  <g clip-path="url(#ggclip)">
+    <rect width="330" height="318" fill="url(#gfacet)"/>
+    <rect width="330" height="318" fill="url(#gfacet2)"/>
+  </g>
+  <path d="M60,0 H270 Q330,0 330,60 V258 Q330,318 270,318 H60 Q0,318 0,258 V60 Q0,0 60,0 Z M101,236 L106,100 L307,102 L309,126 L303,131 L169,128 L170,205 L219,205 L223,220 L220,236 L170,235 L169,241 Z" fill="none" stroke="#8AA0C0" stroke-width="2.5" fill-rule="evenodd" opacity="0.9"/>
+  
+  
+  </g>
+</svg>
