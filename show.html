@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7C3AED">
+<title>Coutain Live — Tickets</title>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<style>
+  /* Promoter-link show page only. Everything else is the Ticket Office look. */
+  .test-banner { background:#FEF3C7; border:1.5px solid #F59E0B; color:#92400E; border-radius:14px; padding:12px 14px; font-weight:700; font-size:14px; text-align:left; margin:0 0 16px; }
+  .show-hero { text-align:left; margin:2px 0 8px; }
+  .show-hero h1 { font-size:34px; line-height:1.05; margin:5px 0 6px; }
+  .show-meta { color:var(--muted); font-size:14.5px; font-weight:600; margin:0 0 4px; }
+  .lane-note { font-size:13px; color:var(--muted); }
+  .ride-leg { text-align:left; border:1.5px solid var(--border); border-radius:16px; padding:14px; margin:12px 0; }
+  .ride-leg h3 { margin:0 0 4px; font-size:16px; }
+  .ride-leg p { margin:4px 0; font-size:14.5px; }
+  .ride-leg .btn { margin-top:8px; display:block; text-align:center; text-decoration:none; }
+  .payload-box { white-space:pre-wrap; word-break:break-word; background:#F2F5FB; border:1px solid #E3E8F4; border-radius:12px; padding:12px; font-size:12px; text-align:left; max-height:260px; overflow:auto; margin:8px 0; }
+  .steps-bar { display:flex; gap:8px; justify-content:center; margin:0 0 14px; font-size:13px; font-weight:700; color:var(--muted); }
+  .steps-bar span.on { color:var(--violet); }
+  .copy-row { display:flex; gap:8px; }
+  .copy-row .btn { flex:1; }
+</style>
+</head>
+<body>
+
+<section class="login-wrap">
+  <div class="login-card">
+    <div class="brand-mark" aria-hidden="true"></div>
+
+    <div id="showLoading"><p class="muted">Loading the show…</p></div>
+    <p id="showError" class="error hidden"></p>
+
+    <div id="showPage" class="hidden">
+      <div id="testBanner" class="test-banner hidden">TEST SHOW — no real date, venue or price yet. This page proves the promoter-link mechanism only. No order placed here is real and no money moves.</div>
+
+      <div class="show-hero">
+        <img id="showPoster" class="shop-hero-img hidden" alt="">
+        <div id="showKicker" class="kicker"></div>
+        <h1 id="showName"></h1>
+        <p id="showMeta" class="show-meta"></p>
+        <p id="showVenue" class="show-meta"></p>
+        <p id="showPromoter" class="show-meta"></p>
+      </div>
+
+      <div class="steps-bar" id="showSteps"><span data-step="1" class="on"><b>1</b> Tickets</span><span data-step="2"><b>2</b> Your details</span><span data-step="3"><b>3</b> Ride</span></div>
+
+      <!-- STEP 1 + 2: lanes + buyer details -->
+      <form id="showForm">
+        <h2 style="text-align:left">Pick your lane</h2>
+        <div id="laneList"></div>
+        <div class="summary-box" id="showSummary"></div>
+        <label>Your name<input id="buyerName" autocomplete="name" placeholder="Full name"></label>
+        <label>Your WhatsApp number<input id="buyerPhone" type="tel" placeholder="1868..."></label>
+        <label>Your home address — where the ride picks you up<input id="pickupAddress" autocomplete="off" placeholder="Street, area — e.g. 12 Main Road, Chaguanas"></label>
+        <p class="tiny muted" style="text-align:left">The ride is part of this ticket: one pickup address covers the ride there and the ride home after the show.</p>
+        <p id="orderError" class="error hidden"></p>
+        <button type="submit" class="btn primary big" id="orderBtn">Place order</button>
+      </form>
+
+      <!-- STEP 3a: order placed -->
+      <div id="orderDone" class="hidden" style="text-align:left">
+        <h2>Order placed</h2>
+        <div id="orderRef" class="done-ref" style="text-align:center"></div>
+        <p id="orderText"></p>
+        <p id="orderPayNote" class="muted"></p>
+      </div>
+
+      <!-- STEP 3b: the ride offer — ticket + ride, one purchase -->
+      <div id="rideBox" class="hidden" style="text-align:left">
+        <h2>Your ride there and back</h2>
+        <p class="muted">This is part of your ticket — you do not book the ride separately. Tap a button and the G-Taxi rider app opens with the trip already filled in: the show, the venue and your pickup address. The ride fare is settled in the rider app, by the payment method you choose there.</p>
+
+        <div class="ride-leg">
+          <h3>There — to the show</h3>
+          <p id="legOutText"></p>
+          <p class="tiny muted">The driver is found near pickup time, not at booking time: the system works backwards from the show start, so you arrive on time. That is the event dispatch G-Taxi built (PR #475).</p>
+          <a id="legOutBtn" class="btn primary big" href="#">Book my ride there</a>
+          <p id="legOutWarn" class="tiny muted hidden"></p>
+        </div>
+
+        <div class="ride-leg">
+          <h3>Home — after the show</h3>
+          <p id="legBackText"></p>
+          <p class="tiny muted">A scheduled ride from the venue to your home address, set for the end of the show.</p>
+          <a id="legBackBtn" class="btn primary big" href="#">Book my ride home</a>
+        </div>
+
+        <h3>Handoff payload — what the ticket hands the ride</h3>
+        <p class="tiny muted">Exact fields, for the G-Taxi receiving side. The full contract is in <span class="mono">shows/README.md</span>.</p>
+        <pre id="payloadOut" class="payload-box"></pre>
+        <div class="copy-row">
+          <button id="copyPayload" type="button" class="btn small">Copy payload</button>
+          <button id="copyOutLink" type="button" class="btn small">Copy ride-there link</button>
+          <button id="copyBackLink" type="button" class="btn small">Copy ride-home link</button>
+        </div>
+        <p id="copyNote" class="tiny muted hidden">Copied.</p>
+      </div>
+
+      <p class="tiny muted" style="text-align:center;margin-top:14px">Powered by Ticket Office</p>
+    </div>
+  </div>
+</section>
+
+<script src="show.js"></script>
+</body>
+</html>
