@@ -1,6 +1,6 @@
 "use strict";
 /* ============================================================================
-   TICKET OFFICE — cloud PWA client.
+   G PASS — cloud PWA client.
    Talks to Supabase ONLY through RPC functions (anon key + session token).
    No table access, no secrets on the client. Ticket codes and verify codes
    are issued and checked server-side.
@@ -83,6 +83,11 @@ function forceSignOut(msg) {
 let selectedMember = null;
 
 async function bootLogin() {
+  /* Resolve the skin on the root before this screen paints (and
+     before the RPC below answers): a known skin is kept, an
+     unknown or corrupt one lands on Show Stopper, never the
+     light :root ground. Same rule as resolveSkin/pre-paint. */
+  applySkin(document.documentElement.dataset.skin);
   showErr("loginError", "");
   $("pinBox").classList.add("hidden");
   $("claimForm").classList.add("hidden");
@@ -201,7 +206,8 @@ function go(screen) {
 function enterApp() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.remove("hidden");
-  $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+  if (session && session.tenant) applySkin(session.tenant.theme || "showstopper");
+  $("bizName").textContent = session.tenant.business_name || "G Pass";
   $("menuUser").textContent = "Signed in as " + session.member.name + " • " +
     session.member.role.charAt(0).toUpperCase() + session.member.role.slice(1);
   $("graceBanner").classList.toggle("hidden", !session.grace);
@@ -429,6 +435,7 @@ function openTicket(event, ticket) {
     ${poster}
     <div class="perforation"></div>
     <div class="ticket-stub">
+      <img class="ticket-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560">
       <div style="font-weight:800;font-size:18px">${esc(event.name)}</div>
       <div class="muted">${esc([fmtDate(event.event_date), event.start_time, event.venue].filter(Boolean).join(" • "))}</div>
       <div style="margin-top:10px">Buyer: <strong>${esc(ticket.buyer_name || "—")}</strong></div>
@@ -437,7 +444,7 @@ function openTicket(event, ticket) {
       <div class="t-code mono">${esc(ticket.code)}</div>
       <div class="muted">Verify code: <strong class="mono">${esc(ticket.verify_code)}</strong></div>
       <div class="muted tiny">Sold by ${esc(ticket.seller_name || "")}</div>
-      <div class="muted tiny">Powered by Ticket Office</div>
+      <div class="muted tiny">Powered by G Pass</div>
     </div>
     <div class="admit">ADMIT ONE</div>`;
   $("ticketModal").classList.remove("hidden");
@@ -479,7 +486,27 @@ async function downloadTicketImage() {
       flyerH = Math.round(W * (flyerImg.naturalHeight / flyerImg.naturalWidth));
     } catch (e) { flyerImg = null; flyerH = 0; }
   }
-  const stubH = 560, headH = flyerImg ? 0 : 190;
+  // G Pass mark at the top of the stub (best-effort: a missing asset must
+  // never block the ticket download — the mark is never load-bearing).
+  let markImg = null;
+  try {
+    markImg = await new Promise((resolve) => {
+      const im = new Image();
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      im.onload = () => finish(im); im.onerror = () => finish(null);
+      setTimeout(() => finish(null), 1500);
+      im.src = "assets/g-pass-mark.png";
+    });
+  } catch (e) { markImg = null; }
+  /* +48 after the mark: the 38px event name rises ~34px above its
+     baseline, so 22px let the mark's dark scene cover the tops of the
+     letters. 48px clears the ascenders with room to spare. */
+  const markH = markImg ? Math.round(150 * 560 / 660) + 48 : 0;
+  /* +44: the old layout clipped the ADMIT bar by 20px at the canvas edge
+     and let the 46px code line sit on the QR's bottom rows — 272 below
+     the QR leaves clear space, and the stub is tall enough to hold the bar. */
+  const stubH = 560 + markH + 44, headH = flyerImg ? 0 : 190;
   cv.width = W; cv.height = (flyerImg ? flyerH : headH) + stubH + 70;
   ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, cv.width, cv.height);
   let y = 0;
@@ -494,6 +521,11 @@ async function downloadTicketImage() {
   ctx.strokeStyle = "#C6CEE6"; ctx.lineWidth = 3; ctx.setLineDash([12, 10]);
   ctx.beginPath(); ctx.moveTo(pad, y + 24); ctx.lineTo(W - pad, y + 24); ctx.stroke(); ctx.setLineDash([]);
   y += 70;
+  if (markImg) {
+    const mw = 150, mh = Math.round(mw * 560 / 660);
+    ctx.drawImage(markImg, W / 2 - mw / 2, y, mw, mh);
+    y += mh + 48;
+  }
   ctx.fillStyle = "#17203A"; ctx.textAlign = "center";
   ctx.font = "800 38px sans-serif"; ctx.fillText(event.name, W / 2, y); y += 44;
   ctx.font = "28px sans-serif"; ctx.fillStyle = "#6B7699";
@@ -505,7 +537,7 @@ async function downloadTicketImage() {
   const qc = document.createElement("canvas");
   drawQr(qc, qrPayload(ticket), 220);
   if (qc.width) ctx.drawImage(qc, W / 2 - 110, y);
-  y += 248;
+  y += 272;
   ctx.fillStyle = "#17203A"; ctx.font = "800 46px monospace"; ctx.fillText(ticket.code, W / 2, y); y += 42;
   ctx.font = "28px sans-serif"; ctx.fillStyle = "#6B7699";
   ctx.fillText("Verify code: " + ticket.verify_code, W / 2, y); y += 58;
@@ -708,7 +740,7 @@ function openPrintSheet() {
   const c = window.__lastCash;
   if (!c) { toast("Nothing to print yet \u2014 no sales for this event."); return; }
   const now = new Date().toLocaleString();
-  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "Ticket Office")}</h2>
+  $("printSheetBody").innerHTML = `<h2 style="margin:0 0 4px">${esc((session && session.tenant && session.tenant.business_name) || "G Pass")}</h2>
     <h3 style="margin:0 0 2px">Cash-up \u2014 ${esc(c.eventName)}</h3>
     <p class="muted" style="margin:0 0 14px">Printed ${esc(now)}</p>` +
     c.rows.map((x) => `<div class="breakdown-row"><span>${esc(x.seller)}<br>
@@ -1060,7 +1092,7 @@ function wire() {
     session.tenant.bank_details = $("setBank").value;
     session.tenant.card_link = $("setCardLink").value.trim();
     saveSession();
-    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+    $("bizName").textContent = session.tenant.business_name || "G Pass";
     toast("Settings saved.");
   });
 
@@ -1087,7 +1119,7 @@ function wire() {
   });
   $("themeFab").addEventListener("click", toggleTheme);
   applyTheme(document.documentElement.dataset.theme || "day");
-  if (session && session.tenant) applySkin(session.tenant.theme || "fintech");
+  if (session && session.tenant) applySkin(session.tenant.theme || "showstopper");
   $("openShopBtn").addEventListener("click", openShop);
   $("hostBtn").addEventListener("click", () => {
     $("signupForm").classList.toggle("hidden");
@@ -1158,7 +1190,7 @@ function toggleTheme() {
 
 /* ---------------- store skins (per-tenant theme — "the mall") ---------------- */
 const SKINS = [
-  { key: "candy", name: "Candy", dots: ["#EA0F9E", "#FCEEF6", "#1A141F"] },
+  { key: "showstopper", name: "Show Stopper", dots: ["#F05537", "#0B0B0B", "#FFB703"] },
   { key: "noir", name: "Noir Glass", dots: ["#FFFFFF", "#0B0B0F", "#FF5A36"] },
   { key: "premiere", name: "Premiere Gold", dots: ["#E9BC55", "#060505", "#F5EFE6"] },
   { key: "fintech", name: "Clean Fintech", dots: ["#7C3AED", "#3B82F6", "#F6F7FB"] },
@@ -1168,15 +1200,22 @@ const SKINS = [
   { key: "navy", name: "Royal Navy", dots: ["#0F2B52", "#C9A24B", "#F7F3EA"] },
   { key: "mono", name: "Minimal Mono", dots: ["#111111", "#FFFFFF", "#E8E8E8"] },
 ];
+/* Show Stopper is the default face (15 Dec 2026): the show-stopper
+   image's world — near-black field, coral ticket, glow. Candy is
+   retired: a stored or tenant "candy" resolves to Show Stopper, and
+   any unknown or missing key falls back to it too. */
+function resolveSkin(key) {
+  if (key === "candy") return "showstopper";
+  return SKINS.some((s) => s.key === key) ? key : "showstopper";
+}
 function applySkin(key) {
-  const valid = SKINS.some((s) => s.key === key);
-  document.documentElement.dataset.skin = valid ? key : "fintech";
+  document.documentElement.dataset.skin = resolveSkin(key);
   try { localStorage.setItem("to_skin", document.documentElement.dataset.skin); } catch (e) {}
 }
 function renderThemeGrid() {
   const grid = $("themeGrid");
   if (!grid) return;
-  const cur = (session && session.tenant && session.tenant.theme) || "fintech";
+  const cur = resolveSkin(session && session.tenant && session.tenant.theme);
   grid.innerHTML = SKINS.map((s) => `
     <button type="button" class="theme-card ${s.key === cur ? "current" : ""}" data-skinpick="${s.key}">
       <span class="theme-dots">${s.dots.map((d) => `<span class="theme-dot" style="background:${d}"></span>`).join("")}</span>
@@ -1186,15 +1225,34 @@ function renderThemeGrid() {
   grid.querySelectorAll("[data-skinpick]").forEach((b) => b.addEventListener("click", () => pickSkin(b.dataset.skinpick)));
 }
 async function pickSkin(key) {
+  /* Show Stopper degrades safely until the database whitelist learns
+     it (supabase/migration-showstopper.sql, not yet applied): only
+     that whitelist refusal (error "bad_theme") wears it here anyway
+     and says so plainly — the shop never errors over its own
+     default face. Any other failure (forbidden, network, …) keeps
+     the plain error toast and does not apply locally, so the cause
+     is never misattributed to the database update. */
+  const wearLocally = () => {
+    session.tenant.theme = key;
+    try { localStorage.setItem("to_session", JSON.stringify(session)); } catch (e) {}
+    applySkin(key);
+    renderThemeGrid();
+    toast("Show Stopper is on here — saving it for buyers needs the database update.", 4200);
+  };
   try {
     const r = await authed("update_theme", { p_theme: key });
-    if (!r.ok) { toast(r.message || "Could not change the theme."); return; }
+    if (!r.ok) {
+      if (key === "showstopper" && r.error === "bad_theme") { wearLocally(); return; }
+      toast(r.message || "Could not change the theme."); return;
+    }
     session.tenant.theme = key;
     try { localStorage.setItem("to_session", JSON.stringify(session)); } catch (e) {}
     applySkin(key);
     renderThemeGrid();
     toast("Theme set — your shop wears it now.");
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 /* ---------------- public home: events directory + sign-up ---------------- */
@@ -1265,8 +1323,43 @@ function tintCard(el, url) {
     const h = Math.round(c.h);
     const s = Math.max(c.s, 0.7);
     const ll = Math.min(Math.max(c.l, 0.36), 0.52);
-    el.style.background = "linear-gradient(160deg, hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 100) + "%,0.9), hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 78) + "%,0.82) 58%, rgba(12,10,16,0.55))";
+    /* Stub cards: the tint lands on the masked shell, never the outer
+       card — a background on the outer would fill the notch cut-outs. */
+    const target = el.querySelector(".stub-shell") || el;
+    target.style.background = "linear-gradient(160deg, hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 100) + "%,0.9), hsla(" + h + "," + Math.round(s * 100) + "%," + Math.round(ll * 78) + "%,0.82) 58%, rgba(12,10,16,0.55))";
   });
+}
+
+/* Vertical ticket stub (Taylor, 13 Dec 2026): every event card — home
+   deck, home swipe rail and buyer-shop swipe rail — is a portrait ticket stub. The
+   flyer sits WHOLE in the top half (object-fit: contain over a blurred
+   saturated copy of itself, never cropped, covered or dimmed); below a
+   dashed perforation with real half-round notches cut from both edges
+   (a mask on .stub-shell, never painted dots) the bottom half carries
+   the organiser, event name, date, venue and the Buy/Get Tickets
+   control on a near-black base. One builder for all three surfaces so
+   the stub can never drift between them. */
+function eventStubHTML(e, opts) {
+  const media = e.flyer_url
+    ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">`
+    : `<div class="pick-noimg" aria-hidden="true">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`;
+  /* Narrow rail stubs drop the year so the full day + start time fits
+     without an ellipsis; the wide deck stub keeps the full date. */
+  const when = [opts.compact ? fmtDate(e.event_date).replace(/\s+\d{4}$/, "") : fmtDate(e.event_date), e.start_time]
+    .filter(Boolean).join(" \u2022 ");
+  return `<div class="pick-card stub-card${opts.cls ? " " + opts.cls : ""}" ${opts.attrs} role="button" tabindex="0" aria-label="${esc(opts.aria)}">
+      <div class="stub-shell">
+        <div class="stub-top"><div class="pick-media">${media}</div></div>
+        <div class="stub-perf" aria-hidden="true"></div>
+        <div class="pick-body stub-bottom">
+          <div class="pick-by stub-by">${opts.by}</div>
+          <div class="pick-title stub-title">${esc(e.name)}</div>
+          <div class="pick-meta stub-meta"><span>${esc(when)}</span></div>
+          <div class="pick-meta stub-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " \u00b7 " + e.sold + " going" : ""}</span></div>
+          <button type="button" class="pick-cta stub-cta" tabindex="-1">${opts.cta}</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 async function openHome() {
@@ -1274,19 +1367,20 @@ async function openHome() {
   $("app").classList.add("hidden");
   $("shopScreen").classList.add("hidden");
   $("homeScreen").classList.remove("hidden");
-  applySkin("candy");
+  applySkin("showstopper");
   $("homeDeck").classList.add("hidden");
-  $("homeEvents").innerHTML = "<p class='muted'>Loading events…</p>";
+  railMessage(homeRail, $("homeEvents"), "<p class='muted'>Loading events…</p>");
   let r;
   try { r = await rpc("public_events", {}); }
-  catch (e) { $("homeEvents").innerHTML = "<p class='error'>" + esc(e.message) + "</p>"; return; }
+  catch (e) { railMessage(homeRail, $("homeEvents"), "<p class='error'>" + esc(e.message) + "</p>"); return; }
   const evs = (r && r.events) || [];
   homeEventsList = evs;
   homeFinderFilter = null;
+  homeSearchQuery = "";
   renderHomeFinder();
   if (!evs.length) {
     $("homeStats").classList.add("hidden");
-    $("homeEvents").innerHTML = "<p class='muted'>No events on sale right now — check back soon.</p>";
+    railMessage(homeRail, $("homeEvents"), "<p class='muted'>No events on sale right now — check back soon.</p>");
     return;
   }
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
@@ -1294,21 +1388,18 @@ async function openHome() {
   const soldTotal = evs.reduce((s, e) => s + (Number(e.sold) || 0), 0);
   const dot = (bg, svg) => `<span class="dot" style="background:${bg}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg></span>`;
   $("homeStats").innerHTML =
-    `<div class="seg">${dot("#EA0F9E", '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}<span><span class="num">${evs.length}</span><span class="lab">Events on sale</span></span></div>` +
-    `<div class="seg">${dot("#2F80ED", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
-    `<div class="seg">${dot("#F07D1A", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
+    `<div class="seg">${dot("#F05537", '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}<span><span class="num">${evs.length}</span><span class="lab">Events on sale</span></span></div>` +
+    `<div class="seg">${dot("#E8930C", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
+    `<div class="seg">${dot("#FF7A5C", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
   $("homeStats").classList.remove("hidden");
-  $("homeEvents").innerHTML = evs.map((e) => `
-    <div class="pick-card" data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
-      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
-      <div class="pick-body">
-        <div class="pick-by">${esc(e.business_name)}</div>
-        <div class="pick-title">${esc(e.name)}</div>
-        <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
-        <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
-        <button type="button" class="pick-cta" tabindex="-1">Get Tickets${e.from_price != null ? " · from " + money(e.from_price) : ""}</button>
-      </div>
-    </div>`).join("");
+  buildStubRail(homeRail, $("homeEvents"), evs.map((e) => eventStubHTML(e, {
+    compact: true,
+    cls: "rail-card",
+    attrs: `data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}"`,
+    aria: "Get tickets for " + e.name,
+    by: esc(e.business_name),
+    cta: "Get Tickets" + (e.from_price != null ? " \u00b7 " + money(e.from_price) : "")
+  })).join(""));
   $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
     b.addEventListener("click", () => goStore(b.dataset.store)));
   buildHomeDeck(evs);
@@ -1316,21 +1407,33 @@ async function openHome() {
   if (si) { si.value = ""; si.oninput = () => filterHomeEvents(si.value.trim().toLowerCase()); }
 }
 
-/* Filter the home directory grid. Shared by the pill input and the
-   search panel input, so both stay in sync. Composed with the active
-   Find-your-night chip, so search narrows inside the chip's set. */
+/* Filter both home surfaces — the deck and the swipe rail — from one
+   composed set: the search text AND the active Find-your-night chip, so
+   search narrows inside the chip's set and the chip narrows inside the
+   search. Shared by the pill input and the search panel input, so both
+   stay in sync. The rail hides the stubs that miss and re-centres on the
+   first match; the deck rebuilds with only the matches, first at front. */
+let homeSearchQuery = "";
+function homeVisibleEvents() {
+  return homeEventsList.filter((e) =>
+    finderMatches(e, homeFinderFilter) &&
+    (!homeSearchQuery ||
+      (e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase().includes(homeSearchQuery)));
+}
 function filterHomeEvents(q) {
+  homeSearchQuery = q || "";
+  if (!homeEventsList.length) return; /* still loading: never flash an empty deck/rail */
+  const visible = new Set(homeVisibleEvents().map((e) => e.slug));
   $("homeEvents").querySelectorAll(".pick-card").forEach((c) => {
-    const ev = homeEventsList.find((x) => x.slug === c.dataset.store);
-    const okQ = !q || (c.dataset.search || "").includes(q);
-    const okF = !homeFinderFilter || (ev && finderMatches(ev, homeFinderFilter));
-    c.style.display = okQ && okF ? "" : "none";
+    c.style.display = visible.has(c.dataset.store) ? "" : "none";
   });
+  resetStubRail(homeRail, false);
+  buildHomeDeck(homeVisibleEvents());
 }
 
 /* ---------------- Find your night (premium finder pattern): four chips
    over real event data — Tonight, This weekend, Free, Under TT$100 —
-   each carrying its live count. A chip filters the deck + grid with the
+   each carrying its live count. A chip filters the deck + rail with the
    same hide/show the search panel uses; re-tapping the active chip
    clears it. Picking a chip brings the first matching event to the
    front of the deck (the finder's "spin that match to the front",
@@ -1373,46 +1476,189 @@ function renderHomeFinder() {
 function applyHomeFinder(f) {
   homeFinderFilter = f;
   document.querySelectorAll("[data-finder]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-finder") === f));
-  /* Grid: the same hide/show the search panel uses, composed with the
-     search text already typed. */
+  /* Rail + deck together, composed with the search text already typed:
+     only the matching events, first match at the front of both. */
   const q = ($("homeSearch") && $("homeSearch").value || "").trim().toLowerCase();
   filterHomeEvents(q);
-  /* Deck: only the matching events, first match at the front. */
-  buildHomeDeck(f ? homeEventsList.filter((e) => finderMatches(e, f)) : homeEventsList);
 }
 
-/* ---------------- public home: swipeable deck + search panel ----------------
+/* ---------------- swipe surfaces: deck + stub rails + search panel ----------------
    FEEL (Zee Palm reel, Taylor 11 Dec 2026): slow, calm, springy. One thing
-   moves while everything else stays nailed down. The deck tile follows the
+   moves while everything else stays nailed down. A swipe tile follows the
    pointer; on release a spring (mass 1, stiffness 70, damping 11 — ~6%
-   overshoot, ~1.7s settle) carries it to the next card. While travelling
+   overshoot, ~1.7s settle) carries it to the next stub. While travelling
    the flyer blurs horizontally and the card info blanks; on landing the
-   info returns. Stats pill and search pill never move. Pager dots are the
-   only neighbour hint. The deck is a showcase only: it never carries
-   data-store (the suite counts [data-store] in the grid), and the full
-   .pick-card grid below stays the browsable directory. */
+   info returns. Stats pill and search pill never move.
+   ONE engine drives every swipe surface — the home deck (hero showcase,
+   turntable panel below it) and the two stub rails (the home directory
+   and the buyer-shop event list, Taylor 15 Dec 2026: the static grid was
+   the bland part, so the line-up itself swipes). Each surface keeps its
+   own state object and hooks (apply / travelling / settle); the physics,
+   drag thresholds, edge resistance and click-swallowing live here once.
+   A surface's rest position for stub i is x = base - i*step: the deck's
+   base is 0 (first stub at the left pad, next peeking), a rail's base is
+   the centring offset (focused stub centred, neighbours peeking both
+   sides so the swipe is discoverable). The deck never carries data-store
+   (the suite counts [data-store] in the rail). */
 let homeEventsList = [];
 const DECK_SPRING = { mass: 1, stiffness: 70, damping: 11 }; // ~6% overshoot, ~1.7s settle
-const deck = { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, raf: 0, running: false, dragging: false, holdToken: 0, tilt: 0, panelIndex: -1, glowFront: 0, events: [] };
-window.__deck = deck; /* debug/verify handle: spring state, target, index */
 const reducedMotion = () => (typeof window.matchMedia === "function") && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const deckReducedMotion = reducedMotion;
 
+function makeSwipeState() {
+  return { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, base: 0,
+           raf: 0, running: false, dragging: false, holdToken: 0, tilt: 0 };
+}
+const deck = { ...makeSwipeState(), panelIndex: -1, glowFront: 0, events: [] };
+window.__deck = deck; /* debug/verify handle: spring state, target, index */
+
+function swipeNearest(s) {
+  if (!s.n || !s.step) return 0;
+  return Math.max(0, Math.min(s.n - 1, Math.round((s.base - s.x) / s.step)));
+}
+function swipeStop(s) {
+  if (s.running) { cancelAnimationFrame(s.raf); s.running = false; }
+}
+function swipeSpringStep(s, hooks, ts) {
+  const now = ts / 1000;
+  if (s._last == null) s._last = now;
+  const dt = Math.min(1 / 30, Math.max(0.001, now - s._last));
+  s._last = now;
+  const a = -DECK_SPRING.stiffness * (s.x - s.target) - DECK_SPRING.damping * s.v;
+  s.v += a * dt;
+  s.x += s.v * dt;
+  /* The surface leans a few degrees into its own velocity while travelling
+     (clamped at ±5°), and settles flat on landing. */
+  s.tilt = Math.max(-5, Math.min(5, s.v * 0.004));
+  if (hooks.onFrame) hooks.onFrame();
+  hooks.apply();
+  hooks.setTravelling(Math.abs(s.v) > 20 || Math.abs(s.x - s.target) > 2);
+  if (Math.abs(s.v) < 8 && Math.abs(s.x - s.target) < 2) {
+    s.x = s.target; s.v = 0; s.tilt = 0;
+    cancelAnimationFrame(s.raf);
+    s.running = false;
+    hooks.apply();
+    /* Follow-through: the stub has landed, but the blur/blank holds a beat
+       longer, then the info comes back. A new drag or spring cancels it. */
+    const token = ++s.holdToken;
+    setTimeout(() => {
+      if (token === s.holdToken && !s.running && !s.dragging) {
+        hooks.setTravelling(false);
+        if (hooks.onSettled) hooks.onSettled();
+      }
+    }, 140);
+    return;
+  }
+  s.raf = requestAnimationFrame((t) => swipeSpringStep(s, hooks, t));
+}
+function swipeSpringTo(s, i, v0, hooks) {
+  if (!s.n || !s.step) return;
+  i = Math.max(0, Math.min(s.n - 1, i));
+  if (i === s.index && !s.running && Math.abs(s.x - s.target) < 0.01) return; /* already there: no blanking for nothing */
+  s.index = i;
+  s.from = s.x;
+  s.target = s.base - i * s.step;
+  s.holdToken++;
+  if (reducedMotion()) {
+    /* Reduced motion: flat and instant — no spring, no blur, no lean. */
+    s.x = s.target; s.v = 0; s.tilt = 0; s.running = false;
+    hooks.apply(); hooks.setTravelling(false);
+    if (hooks.onSettled) hooks.onSettled();
+    return;
+  }
+  if (s.running) cancelAnimationFrame(s.raf);
+  s._last = null;
+  /* Fling velocity is clamped to 900 px/s: measured in the spring sim, the
+     rider deck's 1800 clamp lets a hard flick overshoot 18% of the hop on
+     this K70/C11 spring; 900 keeps the worst fling at ~7% — the small
+     overshoot the reel shows — while a real flick still carries the stub. */
+  s.v = Math.max(-900, Math.min(900, v0 || 0));
+  s.running = true;
+  hooks.setTravelling(true);
+  s.raf = requestAnimationFrame((t) => swipeSpringStep(s, hooks, t));
+}
+/* Drag follows the pointer; release hands to the spring. Bound once per
+   track element (a rail track is rebuilt with its stubs, the deck track
+   persists). A drag must not leak a tap: the click that follows a real
+   drag is swallowed once, in the capture phase, before any card handler. */
+function attachSwipeDrag(track, s, hooks) {
+  if (track._swipeDragBound) return;
+  track._swipeDragBound = true;
+  track.addEventListener("click", (e) => {
+    if (track._swipeDragged) { e.stopPropagation(); e.preventDefault(); track._swipeDragged = false; }
+  }, true);
+  let startX = 0, startTrackX = 0, moved = 0, lastX = 0, lastT = 0, vel = 0;
+  const begin = (e) => {
+    if (s.n <= 1 || !s.step) return;
+    if (e.button != null && e.button !== 0) return;
+    track._swipeDragged = false; /* a previous drag's swallowed-click flag
+      must never eat the next gesture's tap (e.g. after pointercancel,
+      where the browser fires no click to consume it) */
+    swipeStop(s);
+    s.dragging = true; moved = 0; vel = 0;
+    startX = lastX = e.clientX; lastT = performance.now();
+    startTrackX = s.x;
+    try { track.setPointerCapture && track.setPointerCapture(e.pointerId); } catch (err) { /* no capture: moves still arrive */ }
+  };
+  const move = (e) => {
+    if (!s.dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - startX;
+    const dt = now - lastT;
+    if (dt > 0) vel = (e.clientX - lastX) / dt; /* px per ms */
+    /* Lean into the drag: a few degrees with the pointer's step, capped
+       at ±5°. Reduced motion stays flat. */
+    if (!reducedMotion()) s.tilt = Math.max(-5, Math.min(5, (e.clientX - lastX) * 0.12));
+    lastX = e.clientX; lastT = now;
+    moved = Math.max(moved, Math.abs(dx));
+    let x = startTrackX + dx;
+    /* Edge resistance: the surface gives a little past the ends, then stops. */
+    const hi = s.base, lo = s.base - (s.n - 1) * s.step;
+    if (x > hi) x = hi + (x - hi) * 0.35;
+    else if (x < lo) x = lo + (x - lo) * 0.35;
+    s.x = x;
+    if (hooks.onDragMove) hooks.onDragMove(vel, dx);
+    hooks.apply();
+    hooks.setTravelling(Math.abs(dx) > 8 && !reducedMotion());
+  };
+  const end = (e) => {
+    if (!s.dragging) return;
+    s.dragging = false;
+    const dx = e.clientX - startX;
+    const target = hooks.releaseTarget
+      ? hooks.releaseTarget(dx, vel)
+      : (Math.abs(dx) > 60 || Math.abs(vel) > 0.4 ? s.index + (dx < 0 ? 1 : -1) : swipeNearest(s));
+    if (moved > 8) track._swipeDragged = true; /* swallow the tap that follows */
+    hooks.setTravelling(false);
+    swipeSpringTo(s, target, vel * 1000, hooks);
+  };
+  if (typeof window.PointerEvent !== "undefined") {
+    track.addEventListener("pointerdown", begin);
+    track.addEventListener("pointermove", move);
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
+  } else {
+    track.addEventListener("mousedown", begin);
+    track.addEventListener("mousemove", move);
+    track.addEventListener("mouseup", end);
+    track.addEventListener("touchstart", (e) => { if (e.touches[0]) begin(e.touches[0]); }, { passive: true });
+    track.addEventListener("touchmove", (e) => { if (e.touches[0]) move(e.touches[0]); }, { passive: true });
+    track.addEventListener("touchend", (e) => { if (e.changedTouches[0]) end(e.changedTouches[0]); });
+  }
+}
+
 function deckStep() {
   const track = $("homeDeckTrack"); if (!track || !track.children.length) return 0;
-  return track.children[0].offsetWidth + 12; /* card width + track gap */
+  return track.children[0].offsetWidth + 14; /* stub width + track gap */
 }
 function deckCardHTML(e) {
-  return `<div class="pick-card deck-card" data-deck-slug="${esc(e.slug)}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
-      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
-      <div class="pick-body">
-        <div class="pick-by">${esc(e.business_name)}</div>
-        <div class="pick-title">${esc(e.name)}</div>
-        <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
-        <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
-        <button type="button" class="pick-cta" tabindex="-1">Get Tickets${e.from_price != null ? " · from " + money(e.from_price) : ""}</button>
-      </div>
-    </div>`;
+  return eventStubHTML(e, {
+    cls: "deck-card",
+    attrs: `data-deck-slug="${esc(e.slug)}"`,
+    aria: "Get tickets for " + e.name,
+    by: esc(e.business_name),
+    cta: "Get Tickets" + (e.from_price != null ? " \u00b7 from " + money(e.from_price) : "")
+  });
 }
 function deckSetTravelling(on) {
   const d = $("homeDeck"); if (!d) return;
@@ -1433,8 +1679,8 @@ function deckUpdateDots() {
   const dots = $("homeDeckDots"); if (!dots) return;
   const spans = dots.children;
   if (!spans.length || !deck.step) return;
-  const fi = -deck.x / deck.step;
-  const nearest = Math.max(0, Math.min(deck.n - 1, Math.round(fi)));
+  const fi = (deck.base - deck.x) / deck.step;
+  const nearest = swipeNearest(deck);
   for (let j = 0; j < spans.length; j++) {
     spans[j].classList.toggle("on", j === nearest);
     spans[j].style.width = (8 + 14 * (1 - Math.min(1, Math.abs(j - fi)))).toFixed(1) + "px";
@@ -1447,7 +1693,7 @@ function deckUpdateDots() {
    changes, so a spring in flight costs no DOM work per frame. */
 function deckUpdatePanel() {
   if (!deck.n || !deck.step) return;
-  const nearest = Math.max(0, Math.min(deck.n - 1, Math.round(-deck.x / deck.step)));
+  const nearest = swipeNearest(deck);
   const count = $("homeDeckCount");
   if (count) count.textContent = String(nearest + 1).padStart(2, "0") + " / " + String(deck.n).padStart(2, "0");
   const prev = $("homeDeckPrev"), next = $("homeDeckNext");
@@ -1503,63 +1749,21 @@ function deckApplyPanelTint(css) {
   back.style.opacity = "1";
   deck.glowFront = 1 - deck.glowFront;
 }
-function deckSpringStep(ts) {
-  const now = ts / 1000;
-  if (deck._last == null) deck._last = now;
-  const dt = Math.min(1 / 30, Math.max(0.001, now - deck._last));
-  deck._last = now;
-  const a = -DECK_SPRING.stiffness * (deck.x - deck.target) - DECK_SPRING.damping * deck.v;
-  deck.v += a * dt;
-  deck.x += deck.v * dt;
-  /* Cocktail-reel tilt: the deck leans a few degrees into its own velocity
-     while travelling (clamped at ±5°), and settles flat on landing. */
-  deck.tilt = Math.max(-5, Math.min(5, deck.v * 0.004));
-  deckApply();
-  deckSetTravelling(Math.abs(deck.v) > 20 || Math.abs(deck.x - deck.target) > 2);
-  if (Math.abs(deck.v) < 8 && Math.abs(deck.x - deck.target) < 2) {
-    deck.x = deck.target; deck.v = 0; deck.tilt = 0;
-    cancelAnimationFrame(deck.raf);
-    deck.running = false;
-    deckApply();
-    /* Follow-through: the card has landed, but the blur/blank holds a beat
-       longer, then the info comes back. A new drag or spring cancels it. */
-    const token = ++deck.holdToken;
-    setTimeout(() => { if (token === deck.holdToken && !deck.running && !deck.dragging) deckSetTravelling(false); }, 140);
-    return;
-  }
-  deck.raf = requestAnimationFrame(deckSpringStep);
-}
-function deckSpringTo(i, v0) {
-  if (!deck.n || !deck.step) return;
-  i = Math.max(0, Math.min(deck.n - 1, i));
-  deck.index = i;
-  deck.from = deck.x;
-  deck.target = -i * deck.step;
-  deck.holdToken++;
-  if (deckReducedMotion()) {
-    deck.x = deck.target; deck.v = 0; deck.tilt = 0; deck.running = false;
-    deckApply(); deckSetTravelling(false);
-    return;
-  }
-  if (deck.running) cancelAnimationFrame(deck.raf);
-  deck._last = null;
-  /* Fling velocity is clamped to 900 px/s: measured in the spring sim, the
-     rider deck's 1800 clamp lets a hard flick overshoot 18% of the hop on
-     this K70/C11 spring; 900 keeps the worst fling at ~7% — the small
-     overshoot the reel shows — while a real flick still carries the card. */
-  deck.v = Math.max(-900, Math.min(900, v0 || 0));
-  deck.running = true;
-  deckSetTravelling(true);
-  deck.raf = requestAnimationFrame(deckSpringStep);
-}
-function deckStopSpring() {
-  if (deck.running) { cancelAnimationFrame(deck.raf); deck.running = false; }
-}
+/* The deck on the shared engine: a drag or flick turns exactly one card
+   (the turntable), a short drag settles back to the nearest. */
+const deckHooks = {
+  apply: deckApply,
+  setTravelling: deckSetTravelling,
+  releaseTarget: (dx, vel) =>
+    (Math.abs(dx) > 60 || Math.abs(vel) > 0.4 ? deck.index + (dx < 0 ? 1 : -1) : swipeNearest(deck))
+};
+function deckSpringTo(i, v0) { swipeSpringTo(deck, i, v0, deckHooks); }
+function deckStopSpring() { swipeStop(deck); }
 function buildHomeDeck(evs) {
   const wrap = $("homeDeck"), track = $("homeDeckTrack"), dots = $("homeDeckDots");
   if (!wrap || !track || !dots) return;
   deckStopSpring();
-  deck.x = 0; deck.v = 0; deck.target = 0; deck.from = 0; deck.index = 0;
+  deck.x = 0; deck.v = 0; deck.target = 0; deck.from = 0; deck.index = 0; deck.base = 0;
   deck.tilt = 0; deck.panelIndex = -1; deck.glowFront = 0;
   deck.n = evs.length;
   deck.events = evs;
@@ -1612,85 +1816,172 @@ function buildHomeDeck(evs) {
   };
   track.querySelectorAll("[data-deck-slug]").forEach((card) =>
     card.addEventListener("click", () => goStore(card.getAttribute("data-deck-slug"))));
-  /* A drag must not leak a tap: swallow the click that follows a drag. */
-  track.addEventListener("click", (e) => {
-    if (track._deckDragged) { e.stopPropagation(); e.preventDefault(); track._deckDragged = false; }
-  }, true);
   deck.step = deckStep();
   deckApply();
   deckAttachDrag(track);
 }
 function deckAttachDrag(track) {
-  if (track._deckDragBound) return;
-  track._deckDragBound = true;
-  let startX = 0, startTrackX = 0, moved = 0, lastX = 0, lastT = 0, vel = 0;
-  const begin = (e) => {
-    if (deck.n <= 1 || !deck.step) return;
-    if (e.button != null && e.button !== 0) return;
-    track._deckDragged = false; /* a previous drag's swallowed-click flag
-      must never eat the next gesture's tap (e.g. after pointercancel,
-      where the browser fires no click to consume it) */
-    deckStopSpring();
-    deck.dragging = true; moved = 0; vel = 0;
-    startX = lastX = e.clientX; lastT = performance.now();
-    startTrackX = deck.x;
-    try { track.setPointerCapture && track.setPointerCapture(e.pointerId); } catch (err) { /* no capture: moves still arrive */ }
-  };
-  const move = (e) => {
-    if (!deck.dragging) return;
-    const now = performance.now();
-    const dx = e.clientX - startX;
-    const dt = now - lastT;
-    if (dt > 0) vel = (e.clientX - lastX) / dt; /* px per ms */
-    /* Lean into the drag: the deck tilts a few degrees with the pointer's
-       step, capped at ±5°. Reduced motion stays flat. */
-    if (!reducedMotion()) deck.tilt = Math.max(-5, Math.min(5, (e.clientX - lastX) * 0.12));
-    lastX = e.clientX; lastT = now;
-    moved = Math.max(moved, Math.abs(dx));
-    let x = startTrackX + dx;
-    /* Edge resistance: the deck gives a little past the ends, then stops. */
-    const min = -(deck.n - 1) * deck.step;
-    if (x > 0) x = x * 0.35;
-    else if (x < min) x = min + (x - min) * 0.35;
-    deck.x = x;
-    deckApply();
-    deckSetTravelling(Math.abs(dx) > 8);
-  };
-  const end = (e) => {
-    if (!deck.dragging) return;
-    deck.dragging = false;
-    const dx = e.clientX - startX;
-    const step = deck.step;
-    let target;
-    if (Math.abs(dx) > 60 || Math.abs(vel) > 0.4) target = deck.index + (dx < 0 ? 1 : -1);
-    else target = Math.round(-deck.x / step);
-    if (moved > 8) track._deckDragged = true; /* swallow the tap that follows */
-    deckSetTravelling(false);
-    deckSpringTo(target, vel * 1000);
-  };
-  if (typeof window.PointerEvent !== "undefined") {
-    track.addEventListener("pointerdown", begin);
-    track.addEventListener("pointermove", move);
-    track.addEventListener("pointerup", end);
-    track.addEventListener("pointercancel", end);
-  } else {
-    track.addEventListener("mousedown", begin);
-    track.addEventListener("mousemove", move);
-    track.addEventListener("mouseup", end);
-    track.addEventListener("touchstart", (e) => { if (e.touches[0]) begin(e.touches[0]); }, { passive: true });
-    track.addEventListener("touchmove", (e) => { if (e.touches[0]) move(e.touches[0]); }, { passive: true });
-    track.addEventListener("touchend", (e) => { if (e.changedTouches[0]) end(e.changedTouches[0]); });
-  }
+  attachSwipeDrag(track, deck, deckHooks);
+  if (track._deckResizeBound) return;
+  track._deckResizeBound = true;
   window.addEventListener("resize", () => {
     if ($("homeDeck").classList.contains("hidden") || !deck.n) return;
     deck.step = deckStep();
     if (!deck.step) return;
     deckStopSpring();
-    deck.x = -deck.index * deck.step;
+    deck.x = deck.base - deck.index * deck.step;
     deck.target = deck.x;
     deck.tilt = 0;
     deckApply();
   });
+}
+
+/* ---------------- stub rails: the line-up swipes (Taylor, 15 Dec 2026) ----------------
+   The home directory and the buyer-shop event list are horizontal swipe
+   rails of vertical ticket stubs (rack / line-up pattern), on the same
+   engine and spring as the deck. The focused stub sits centred and lifts
+   — a slight scale up, a stronger glow in the stub's own skin colours, a
+   sheen sweeping the stub material as it settles — while its neighbours
+   settle back smaller and dimmer, peeking at both edges so the swipe is
+   discoverable. While travelling the flyer parallaxes gently against the
+   drag and smears with the deck's horizontal blur, the bottom-half words
+   blank and land back on settle, and the stubs lean into the velocity
+   and settle flat. A long drag or a flick can carry past one stub: the
+   rail snaps to the nearest stub (a flick from rest still moves one). */
+function makeStubRail(containerId) {
+  const rail = { containerId, track: null, allCards: [], visibleCards: [],
+                 parallax: 0, sheenTimer: 0, resizeBound: false, ...makeSwipeState() };
+  rail.hooks = {
+    apply: () => railApply(rail),
+    setTravelling: (on) => { const c = $(rail.containerId); if (c) c.classList.toggle("travelling", on); },
+    onFrame: () => { rail.parallax = reducedMotion() ? 0 : Math.max(-12, Math.min(12, -rail.v * 0.014)); },
+    onDragMove: (vel) => { rail.parallax = reducedMotion() ? 0 : Math.max(-12, Math.min(12, -vel * 9)); },
+    onSettled: () => railSettled(rail),
+    releaseTarget: (dx, vel) => {
+      let t = swipeNearest(rail);
+      if (Math.abs(vel) > 0.4 && t === rail.index) t += vel < 0 ? 1 : -1;
+      return t;
+    }
+  };
+  return rail;
+}
+const homeRail = makeStubRail("homeEvents");
+const shopRail = makeStubRail("shopEvents");
+window.__homeRail = homeRail; /* debug/verify handles, like __deck */
+window.__shopRail = shopRail;
+
+function railApply(rail) {
+  const track = rail.track;
+  if (!track) return;
+  track.style.transform = "translate3d(" + rail.x.toFixed(2) + "px, 0, 0)";
+  track.style.setProperty("--rail-parallax", rail.parallax.toFixed(1) + "px");
+  const fi = rail.step ? (rail.base - rail.x) / rail.step : 0;
+  const nearest = swipeNearest(rail);
+  const flat = reducedMotion();
+  rail.visibleCards.forEach((card, j) => {
+    const d = Math.min(1, Math.abs(j - fi)); /* 0 centred, 1 a full stub away */
+    card.classList.toggle("is-focused", j === nearest);
+    if (flat) {
+      card.style.transform = "";
+      card.style.opacity = "";
+    } else {
+      /* Focus is continuous, not a class flip: the centred stub lifts to
+         1.045, a neighbour settles at 0.96 and dimmer, and they trade
+         places smoothly as the rail travels. Lean rides in the same
+         transform, so a stub never carries two competing transforms. */
+      const scale = 1.045 - 0.085 * d;
+      card.style.transform = "scale(" + scale.toFixed(3) + ")" +
+        (rail.tilt ? " rotate(" + rail.tilt.toFixed(2) + "deg)" : "");
+      card.style.opacity = (1 - 0.18 * d).toFixed(3);
+    }
+  });
+}
+function railSettled(rail) {
+  rail.parallax = 0;
+  railApply(rail); /* flat, centred, words back — then the sheen */
+  if (reducedMotion()) return;
+  const card = rail.visibleCards[rail.index];
+  if (!card) return;
+  rail.allCards.forEach((c) => c.classList.remove("just-landed"));
+  void card.offsetWidth; /* restart the sweep even on a repeat landing */
+  card.classList.add("just-landed");
+  clearTimeout(rail.sheenTimer);
+  rail.sheenTimer = setTimeout(() => card.classList.remove("just-landed"), 1000);
+}
+function railMeasure(rail) {
+  const wrap = $(rail.containerId);
+  const first = rail.visibleCards[0];
+  const w = first ? first.offsetWidth : 0;
+  rail.step = w + 14; /* stub width + track gap (jsdom: 0 + 14, still draggable) */
+  /* Centre the focused stub: the base offset puts stub 0 in the middle,
+     its neighbour peeking at the right edge. */
+  rail.base = wrap && w ? Math.max(0, (wrap.clientWidth - w) / 2) : 0;
+}
+function resetStubRail(rail, keepIndex) {
+  swipeStop(rail);
+  rail.dragging = false; rail.v = 0; rail.tilt = 0; rail.parallax = 0;
+  rail.holdToken++;
+  rail.allCards.forEach((c) => {
+    c.classList.remove("is-focused", "just-landed");
+    c.style.transform = ""; c.style.opacity = "";
+  });
+  rail.visibleCards = rail.allCards.filter((c) => c.style.display !== "none");
+  rail.n = rail.visibleCards.length;
+  const wrap = $(rail.containerId);
+  /* An empty filter collapses the track (no padded blank band); un-collapse
+     BEFORE measuring on the way back, or the stubs would measure 0 wide. */
+  if (wrap && rail.n) wrap.classList.remove("rail-empty");
+  railMeasure(rail);
+  if (wrap) wrap.classList.toggle("rail-empty", rail.n === 0);
+  rail.index = keepIndex ? Math.max(0, Math.min(Math.max(0, rail.n - 1), rail.index)) : 0;
+  rail.x = rail.target = rail.base - rail.index * rail.step;
+  rail.from = rail.x;
+  rail.hooks.setTravelling(false);
+  railApply(rail);
+}
+function buildStubRail(rail, container, cardsHTML) {
+  container.innerHTML = '<div class="rail-track">' + cardsHTML + "</div>";
+  rail.track = container.querySelector(".rail-track");
+  rail.allCards = [...rail.track.querySelectorAll(".rail-card")];
+  attachSwipeDrag(rail.track, rail, rail.hooks);
+  /* Keyboard: arrows turn the line-up, Enter/Space opens the stub, and
+     tabbing to a peeking neighbour springs it to the centre. */
+  rail.track.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); swipeSpringTo(rail, rail.index + 1, 0, rail.hooks); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); swipeSpringTo(rail, rail.index - 1, 0, rail.hooks); }
+    else if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".rail-card")) {
+      e.preventDefault(); e.target.closest(".rail-card").click();
+    }
+  });
+  rail.track.addEventListener("focusin", (e) => {
+    const card = e.target.closest && e.target.closest(".rail-card");
+    if (!card || rail.dragging) return;
+    const j = rail.visibleCards.indexOf(card);
+    if (j >= 0 && j !== rail.index) swipeSpringTo(rail, j, 0, rail.hooks);
+  });
+  if (!rail.resizeBound) {
+    rail.resizeBound = true;
+    window.addEventListener("resize", () => {
+      const wrap = $(rail.containerId);
+      if (!wrap || !wrap.clientWidth || !rail.n) return;
+      swipeStop(rail);
+      railMeasure(rail);
+      rail.x = rail.target = rail.base - rail.index * rail.step;
+      rail.tilt = 0; rail.parallax = 0;
+      railApply(rail);
+    });
+  }
+  resetStubRail(rail, false);
+}
+/* Loading / error / empty states replace the rail wholesale and clear its
+   state, so a stale track can never keep a spring or a focus class. */
+function railMessage(rail, container, html) {
+  swipeStop(rail);
+  rail.track = null; rail.allCards = []; rail.visibleCards = [];
+  rail.n = 0; rail.index = 0; rail.x = rail.target = rail.base = 0;
+  rail.v = 0; rail.tilt = 0; rail.parallax = 0; rail.dragging = false;
+  container.classList.remove("travelling", "rail-empty");
+  container.innerHTML = html;
 }
 
 /* ---------------- home search panel ----------------
@@ -1698,7 +1989,7 @@ function deckAttachDrag(track) {
    rectangle and springs to its own), the hint types itself letter by
    letter under a blinking caret, and suggested places/events cascade in.
    The panel is pale glass over the blurred home; typing in it filters the
-   same directory grid as the pill. */
+   same deck + rail as the pill. */
 let searchPanelOpen = false;
 let searchHintTimer = 0;
 function homeSearchHintText() { return "Search events, places, organisers"; }
@@ -1888,38 +2179,39 @@ function shopUrl() {
 }
 
 async function openShop() {
+  /* Loading and error states paint before public_shop answers, so
+     resolve the root skin first (known kept, unknown/corrupt to
+     Show Stopper); the shop's own theme applies on success below. */
+  applySkin(document.documentElement.dataset.skin);
   $("shopSteps").classList.add("hidden");
   $("loginScreen").classList.add("hidden");
   $("app").classList.add("hidden");
   $("shopScreen").classList.remove("hidden");
-  $("shopEvents").innerHTML = "<p class=\"muted\">Loading events…</p>";
+  railMessage(shopRail, $("shopEvents"), "<p class=\"muted\">Loading events…</p>");
   $("shopForm").classList.add("hidden");
   $("shopDone").classList.add("hidden");
   try {
     shopData = await rpc("public_shop", { p_slug: ACTIVE_SLUG });
   } catch (e) {
-    $("shopEvents").innerHTML = "<p class=\"error\">" + esc(e.message) + "</p>";
+    railMessage(shopRail, $("shopEvents"), "<p class=\"error\">" + esc(e.message) + "</p>");
     return;
   }
   if (!shopData.ok) {
-    $("shopEvents").innerHTML = "<p class=\"error\">" + esc(shopData.message || "Shop unavailable.") + "</p>";
+    railMessage(shopRail, $("shopEvents"), "<p class=\"error\">" + esc(shopData.message || "Shop unavailable.") + "</p>");
     return;
   }
-  applySkin(shopData.theme || "fintech");
+  applySkin(shopData.theme || "showstopper");
   $("shopBiz").textContent = shopData.business_name;
   const evs = shopData.events || [];
-  $("shopEvents").innerHTML = evs.length ? evs.map((e) => `
-    <div class="pick-card" data-shop-ev="${e.id}" role="button" tabindex="0" aria-label="Order tickets for ${esc(e.name)}">
-      <div class="pick-media">${e.flyer_url ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">` : `<div class="pick-noimg">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`}</div>
-      <div class="pick-body">
-        <div class="pick-by">${(e.types || []).filter((t) => !t.is_addon).map((t) => esc(t.name) + " " + money(t.price)).join(" • ")}</div>
-        <div class="pick-title">${esc(e.name)}</div>
-        <div class="pick-meta">${esc([fmtDate(e.event_date), e.start_time].filter(Boolean).join(" • "))}</div>
-        <div class="pick-meta"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span>${esc(e.venue || "Venue TBA")}${e.sold ? " · " + e.sold + " going" : ""}</span></div>
-        <button type="button" class="pick-cta" tabindex="-1">Order Tickets</button>
-      </div>
-    </div>`).join("")
-    : "<p class=\"muted\">No events are on sale right now.</p>";
+  if (evs.length) buildStubRail(shopRail, $("shopEvents"), evs.map((e) => eventStubHTML(e, {
+    compact: true,
+    cls: "rail-card",
+    attrs: `data-shop-ev="${e.id}"`,
+    aria: "Buy tickets for " + e.name,
+    by: (e.types || []).filter((t) => !t.is_addon).map((t) => esc(t.name) + " " + money(t.price)).join(" \u2022 "),
+    cta: "Buy Tickets"
+  })).join(""));
+  else railMessage(shopRail, $("shopEvents"), "<p class=\"muted\">No events are on sale right now.</p>");
   $("shopEvents").querySelectorAll("[data-shop-ev]").forEach((b) =>
     b.addEventListener("click", () => selectShopEvent(b.getAttribute("data-shop-ev"))));
   $("shopEvents").querySelectorAll(".pick-card").forEach((card, i) => tintCard(card, evs[i].flyer_url));
@@ -2139,7 +2431,7 @@ function updateShopSummary() {
     ? Array.from({ length: Math.min(totalQty, 10) }, () => "<i></i>").join("") +
       (totalQty > 10 ? "<em>+" + (totalQty - 10) + "</em>" : "")
     : "";
-  let html = `<div class="live-ticket-head"><span class="live-ticket-title">Your ticket</span>` +
+  let html = `<div class="live-ticket-head"><img class="live-ticket-mark" src="assets/g-pass-stub.svg" alt="G Pass ticket" width="660" height="340"><span class="live-ticket-title">Your ticket</span>` +
     `<span class="live-ticket-pips" data-pips="${totalQty}">${pips}<b>${totalQty} ticket${totalQty === 1 ? "" : "s"}</b></span></div>`;
   if (lines.length) {
     html += `<div class="live-ticket-lines">` + lines.map((l) => {
@@ -2245,8 +2537,8 @@ function icsFor(ev, label) {
     return d + "T" + String(t.getUTCHours()).padStart(2, "0") + String(t.getUTCMinutes()).padStart(2, "0") + "00";
   };
   const endDay = end.getUTCDate() !== start.getUTCDate() ? 1 : 0;
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ticket Office//EN", "BEGIN:VEVENT",
-    "UID:" + Date.now() + "@ticketoffice", "DTSTAMP:" + stamp(start, 0),
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//G Pass//EN", "BEGIN:VEVENT",
+    "UID:" + Date.now() + "@gpass", "DTSTAMP:" + stamp(start, 0),
     "DTSTART:" + stamp(start, 0), "DTEND:" + stamp(end, endDay),
     "SUMMARY:" + String(label || ev.name || "Event").replace(/[\n,;]/g, " "),
     "LOCATION:" + String(ev.venue || "").replace(/[\n,;]/g, " "),
@@ -2476,6 +2768,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // A stored session belongs to one store only — never carry it into another.
     session = null; saveSession();
   }
+  // Wear the tenant's skin from the first frame (candy resolves to
+  // Show Stopper and the stored key is rewritten clean); home and
+  // shop apply their own skin straight after.
+  if (session && session.tenant) applySkin(session.tenant.theme || "showstopper");
   if (new URLSearchParams(location.search).has("shop")) {
     // A buyer link always opens the shop — even on a phone where a team
     // member happens to be signed in.
@@ -2487,7 +2783,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // to login if it has expired.
     $("loginScreen").classList.add("hidden");
     $("app").classList.remove("hidden");
-    $("bizName").textContent = session.tenant.business_name || "Ticket Office";
+    $("bizName").textContent = session.tenant.business_name || "G Pass";
     $("menuUser").textContent = "Signed in as " + session.member.name + " • " + session.member.role;
     $("graceBanner").classList.toggle("hidden", !session.grace);
     applyRoles();
