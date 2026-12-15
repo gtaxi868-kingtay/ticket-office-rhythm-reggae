@@ -592,7 +592,12 @@ html[data-skin="noir"] #shopForm { padding-bottom: 48px; }
 .pick-card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; cursor: pointer; box-shadow: var(--shadow); display: flex; flex-direction: column; text-align: left; transition: transform .12s ease; }
 .pick-card:active { transform: scale(.985); }
 .pick-media { position: relative; height: 148px; background: #E9DDED; overflow: hidden; flex: none; }
-.pick-ambient { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(18px) saturate(1.4); transform: scale(1.3); opacity: .9; }
+/* Ambient copy on a tiny raster: the layout box is 1/8 of the media in
+   each axis and scaled back up x8 (x1.3 cover bleed included = 10.4),
+   with the blur divided by 8, so the painted blur is the same 18px but
+   the blurred layer rasters at 1/64 the pixels. Same cover crop: the
+   small box keeps the media's aspect ratio. */
+.pick-ambient { position: absolute; left: 43.75%; top: 43.75%; width: 12.5%; height: 12.5%; object-fit: cover; filter: blur(3.2px) saturate(1.32); transform: scale(10.4); opacity: .9; }
 .pick-flyer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .pick-noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 52px; font-weight: 800; color: rgba(26,20,31,.35); background: linear-gradient(150deg, #F6D9EE, #E9DDED); }
 .pick-body { padding: 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
@@ -858,8 +863,8 @@ html[data-skin="showstopper"]:not([data-theme="night"]) .pick-cta { background: 
 .deck-card .pick-body { transition: opacity .18s ease; }
 /* travelling: the flyer smears sideways and the info blanks; on landing
    the info comes back (the JS holds .travelling ~140ms past the settle). */
-.home-deck.travelling .deck-card .pick-flyer { filter: url(#deckHBlur); transform: scaleX(1.04); }
-.home-deck.travelling .deck-card .pick-ambient { filter: url(#deckHBlur); transform: scale(1.3) scaleX(1.04); }
+.home-deck.travelling .deck-card.is-near .pick-flyer { filter: url(#deckHBlur); transform: scaleX(1.04); }
+.home-deck.travelling .deck-card.is-near .pick-ambient { filter: url(#deckHBlur); transform: scale(10.4) scaleX(1.04); }
 .home-deck.travelling .deck-card .pick-body { opacity: 0; }
 .deck-dots { display: flex; gap: 6px; justify-content: center; padding: 2px 0 6px; }
 .deck-dots span { width: 8px; height: 8px; border-radius: 999px; background: #CBD3EA; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background .3s ease; }
@@ -1247,9 +1252,16 @@ html[data-skin="noir"] .live-ticket-perf::after {
    near-black base — never over the flyer. The notches are a mask on
    .stub-shell (two radial-gradient cut-outs intersected), never
    painted dots, so whatever is behind the card shows through the
-   cut. The glow rides on the outer card as drop-shadow, which
-   follows the masked silhouette; a box-shadow on the shell itself
-   would be clipped by its own mask. Colours are stub variables:
+   cut. The glow is a pre-rendered static layer behind the shell:
+   two pseudo-elements on the outer card carry the same two shadows
+   as box-shadow (base + focused, cross-faded by opacity only). A
+   drop-shadow filter here repainted the whole masked card every
+   frame of every swipe (measured: half the deck's settle time and
+   70% of the rail's); a static box-shadow rasters once and the
+   compositor moves it. The pseudo's own box is transparent and its
+   outer shadow is clipped to outside that box, so the notch cuts
+   still show whatever is behind the card, never a filled glow.
+   Colours are stub variables:
    Show Stopper speaks coral on near-black, every other skin and
    night mode render the same stub in their own language.
    Geometry: shell aspect 5/8 (portrait), perforation at 54% — the
@@ -1260,16 +1272,42 @@ html[data-skin="noir"] .live-ticket-perf::after {
   --stub-a: #FF8A5C; --stub-b: #F05537; --stub-c: #C93A20;
   --stub-base: #17100D; --stub-base-2: #0D0908;
   --stub-cta-text: #FFFFFF; --stub-perf-y: 54%;
+  --stub-glow: 0 16px 26px color-mix(in srgb, var(--stub-b) 32%, transparent),
+               0 4px 10px rgba(0, 0, 0, 0.35);
+  --stub-glow-focus: 0 24px 36px color-mix(in srgb, var(--stub-b) 58%, transparent),
+                     0 6px 16px rgba(0, 0, 0, 0.45);
+  position: relative;
   background: transparent; border: none; box-shadow: none; overflow: visible;
   border-radius: 26px;
-  filter: drop-shadow(0 16px 26px color-mix(in srgb, var(--stub-b) 32%, transparent))
-          drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
   transition: transform .25s cubic-bezier(.22, 1, .36, 1);
 }
+/* the glow layers: base always lit, focused cross-fades in on opacity */
+.pick-card.stub-card::before, .pick-card.stub-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: 26px;
+  pointer-events: none;
+}
+.pick-card.stub-card::before {
+  box-shadow: var(--stub-glow);
+  /* the box-shadow is clipped to outside the card, so a soft tint of the
+     same colour sits behind the shell to keep the notch cuts glowing
+     the way the old silhouette drop-shadow lit them */
+  background: radial-gradient(125% 92% at 50% 58%,
+    color-mix(in srgb, var(--stub-b) 34%, transparent), transparent 72%);
+  transition: opacity .35s ease;
+}
+.pick-card.stub-card::after {
+  box-shadow: var(--stub-glow-focus); opacity: 0;
+  background: radial-gradient(125% 92% at 50% 58%,
+    color-mix(in srgb, var(--stub-b) 48%, transparent), transparent 72%);
+  transition: opacity .35s ease;
+}
+/* focused replaces the base glow, never stacks on it */
+.rail-card.is-focused::before { opacity: 0; }
+.rail-card.is-focused::after { opacity: 1; }
 .pick-card.stub-card:active { transform: scale(.985); }
 .pick-card.stub-card:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
 .stub-shell {
-  position: relative; display: grid; grid-template-rows: var(--stub-perf-y) 0 1fr;
+  position: relative; z-index: 1; display: grid; grid-template-rows: var(--stub-perf-y) 0 1fr;
   aspect-ratio: 5 / 8; border-radius: 26px; overflow: hidden;
   background:
     linear-gradient(115deg, rgba(255,255,255,0.40), rgba(255,255,255,0) 42%),
@@ -1377,9 +1415,9 @@ html[data-skin="noir"] .live-ticket-perf::after {
 }
 .rail-card img { -webkit-user-drag: none; pointer-events: none; }
 /* JS drives the rail stub's transform/opacity continuously (focus lift,
-   neighbour settle, lean), so no transform transition may lag it; the
-   glow cross-fades instead. */
-.pick-card.stub-card.rail-card { transition: filter .35s ease, opacity .2s ease; }
+   neighbour settle, lean), so no transition may lag or fight it; the
+   focused glow cross-fades on its pseudo-element's opacity instead. */
+.pick-card.stub-card.rail-card { transition: none; }
 .rail-card .stub-shell { aspect-ratio: 10 / 19; }
 .rail-card .pick-body.stub-bottom { padding: 11px 13px 12px; }
 .rail-card .stub-title { font-size: 15.5px; }
@@ -1393,11 +1431,7 @@ html[data-skin="noir"] .live-ticket-perf::after {
 /* ---- life in the stubs: the centred stub lifts, neighbours settle ---- */
 /* Stronger glow in the stub's own skin colours (--stub-b), above its
    neighbours; scale/dim are continuous from JS, this is the light. */
-.rail-card.is-focused {
-  z-index: 2;
-  filter: drop-shadow(0 24px 36px color-mix(in srgb, var(--stub-b) 58%, transparent))
-          drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45));
-}
+.rail-card.is-focused { z-index: 2; }
 /* Sheen sweep across the stub material as the focused stub settles:
    a light band inside the masked shell, clipped by the shell itself. */
 .rail-card .stub-shell::after {
@@ -1417,13 +1451,18 @@ html[data-skin="noir"] .live-ticket-perf::after {
    back on settle — exactly the deck's language. */
 .rail-card .pick-flyer, .rail-card .pick-ambient { transition: filter .18s ease, transform .12s ease-out; }
 .rail-card .stub-bottom > * { transition: opacity .18s ease; }
-.stub-rail.travelling .rail-card .pick-flyer {
+/* while travelling JS rewrites the parallax every frame, so the transform
+   transition stands down (no per-frame retarget); it returns on landing
+   and eases the flyer home. Only near stubs carry the SVG smear. */
+.stub-rail.travelling .rail-card.is-near .pick-flyer,
+.stub-rail.travelling .rail-card.is-near .pick-ambient { transition: filter .18s ease; }
+.stub-rail.travelling .rail-card.is-near .pick-flyer {
   filter: url(#deckHBlur);
   transform: translateX(var(--rail-parallax, 0px)) scaleX(1.04);
 }
-.stub-rail.travelling .rail-card .pick-ambient {
+.stub-rail.travelling .rail-card.is-near .pick-ambient {
   filter: url(#deckHBlur);
-  transform: translateX(var(--rail-parallax, 0px)) scale(1.3) scaleX(1.04);
+  transform: translateX(var(--rail-parallax, 0px)) scale(10.4) scaleX(1.04);
 }
 .stub-rail.travelling .rail-card .stub-bottom > * { opacity: 0; }
 
@@ -1435,13 +1474,13 @@ html[data-skin="showstopper"] .pick-card.stub-card {
   --stub-a: #FF8A5C; --stub-b: #F05537; --stub-c: #C93A20;
   --stub-base: #17100D; --stub-base-2: #0D0908;
 }
-html[data-skin="showstopper"] .rail-card.is-focused {
-  filter: drop-shadow(0 26px 42px color-mix(in srgb, var(--stub-b) 68%, transparent))
-          drop-shadow(0 6px 18px rgba(0, 0, 0, 0.60));
+html[data-skin="showstopper"] .pick-card.stub-card {
+  --stub-glow-focus: 0 26px 40px color-mix(in srgb, var(--stub-b) 56%, transparent),
+                     0 6px 18px rgba(0, 0, 0, 0.60);
 }
 html[data-skin="showstopper"] .deck-card.stub-card {
-  filter: drop-shadow(0 24px 40px color-mix(in srgb, var(--stub-b) 50%, transparent))
-          drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+  --stub-glow: 0 24px 40px color-mix(in srgb, var(--stub-b) 50%, transparent),
+               0 6px 16px rgba(0, 0, 0, 0.55);
 }
 html[data-skin="noir"] .pick-card.stub-card {
   --stub-a: #FF7A45; --stub-b: #FF5A36; --stub-c: #8B3DFF;
@@ -1477,27 +1516,26 @@ html[data-skin="mono"] .pick-card.stub-card {
 /* night mode deepens the base and lifts the glow, over every skin */
 html[data-theme="night"] .pick-card.stub-card {
   --stub-base: #150C16; --stub-base-2: #0B060D;
-  filter: drop-shadow(0 16px 30px color-mix(in srgb, var(--stub-b) 45%, transparent))
-          drop-shadow(0 4px 12px rgba(0,0,0,0.55));
-}
-html[data-theme="night"] .rail-card.is-focused {
-  filter: drop-shadow(0 26px 40px color-mix(in srgb, var(--stub-b) 68%, transparent))
-          drop-shadow(0 6px 18px rgba(0,0,0,0.65));
+  --stub-glow: 0 16px 30px color-mix(in srgb, var(--stub-b) 45%, transparent),
+               0 4px 12px rgba(0,0,0,0.55);
+  --stub-glow-focus: 0 26px 40px color-mix(in srgb, var(--stub-b) 58%, transparent),
+                     0 6px 18px rgba(0,0,0,0.65);
 }
 /* Reduced motion: flat and instant on every swipe surface — no lift, no
    lean, no blur, no blanking, no sheen. JS also snaps without a spring;
    these rules hold even mid-drag, where the travelling class is set. */
 @media (prefers-reduced-motion: reduce) {
   .pick-card.stub-card { transition: none; }
+  .pick-card.stub-card::before, .pick-card.stub-card::after { transition: none; }
   .deck-card .stub-bottom > *, .rail-card .stub-bottom > * { transition: none; }
   .rail-card { transform: none !important; opacity: 1 !important; }
   .rail-card .stub-shell::after { animation: none; opacity: 0; }
   .rail-card .pick-flyer, .rail-card .pick-ambient { transition: none; }
-  .stub-rail.travelling .rail-card .pick-flyer,
-  .home-deck.travelling .deck-card .pick-flyer { filter: none; transform: none; }
-  .stub-rail.travelling .rail-card .pick-ambient,
-  .home-deck.travelling .deck-card .pick-ambient {
-    filter: blur(18px) saturate(1.4); transform: scale(1.3);
+  .stub-rail.travelling .rail-card.is-near .pick-flyer,
+  .home-deck.travelling .deck-card.is-near .pick-flyer { filter: none; transform: none; }
+  .stub-rail.travelling .rail-card.is-near .pick-ambient,
+  .home-deck.travelling .deck-card.is-near .pick-ambient {
+    filter: blur(3.2px) saturate(1.32); transform: scale(10.4);
   }
   .stub-rail.travelling .rail-card .stub-bottom > *,
   .home-deck.travelling .deck-card .stub-bottom > * { opacity: 1; }

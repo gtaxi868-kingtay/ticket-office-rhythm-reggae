@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <!-- iPhone-first PWA shell -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,900&family=Baloo+2:wght@800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,8 +19,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
-<script src="vendor/qrcode.min.js"></script>
-<script src="vendor/jsQR.min.js"></script>
+<!-- Vendor QR libraries are NOT loaded here: 150KB parser-blocking in the
+     head for two features most visits never touch. app.js lazy-loads
+     qrcode on first ticket QR and jsQR only for a door scan with no
+     BarcodeDetector; the service worker still precaches both, so the
+     offline door/ticket guarantee holds. -->
 <script src="config.js"></script>
 <script>try { document.documentElement.dataset.theme = localStorage.getItem("to_theme") || "day"; var _skin = localStorage.getItem("to_skin"); document.documentElement.dataset.skin = ["showstopper", "noir", "premiere", "fintech", "gold", "pop", "sunset", "navy", "mono"].indexOf(_skin) >= 0 ? _skin : "showstopper"; } catch (e) { document.documentElement.dataset.skin = "showstopper"; }</script>
 </head>
@@ -42,8 +46,8 @@
     <!-- G Pass hero mark: Taylor's chosen show-stopper ticket, cut out of
          its scene so it floats on transparency above the wordmark. -->
     <picture>
-      <source srcset="assets/g-pass-ticket-floating-header.webp" type="image/webp">
-      <img class="brand-mark-img floating-ticket-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514">
+      <source srcset="assets/g-pass-ticket-floating-header-680.webp 680w, assets/g-pass-ticket-floating-header.webp 1000w" sizes="(max-width: 395px) 86vw, 340px" type="image/webp">
+      <img class="brand-mark-img floating-ticket-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514" decoding="async" fetchpriority="high">
     </picture>
     <h1 style="text-align:center">G Pass</h1>
     <p class="muted" style="text-align:center">Events on sale now — tap one to get your tickets.</p>
@@ -117,7 +121,10 @@
 
 <section id="loginScreen" class="login-wrap">
   <div class="login-card">
-    <img class="brand-mark-img login-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560">
+    <picture>
+      <source srcset="assets/g-pass-mark-504.webp" type="image/webp">
+      <img class="brand-mark-img login-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560" loading="lazy" decoding="async">
+    </picture>
     <h1 id="loginBiz">G Pass</h1>
     <p class="muted" id="loginSub">Who's working?</p>
 
@@ -190,7 +197,7 @@
     <div class="steps-bar hidden" id="shopSteps"><span data-step="1"><b>1</b> Tickets</span><span data-step="2"><b>2</b> Your details</span><span data-step="3"><b>3</b> Done</span></div>
     <form id="shopForm" class="hidden">
       <div id="shopHero" class="shop-hero hidden">
-        <img id="shopHeroImg" class="shop-hero-img" alt="">
+        <img id="shopHeroImg" class="shop-hero-img" alt="" decoding="async">
         <div class="shop-hero-body">
           <div id="shopHeroKicker" class="kicker"></div>
           <h2 id="shopHeroName" class="shop-hero-name"></h2>
@@ -277,7 +284,7 @@
     <div class="topbar-left">
       <!-- Small-size mark: the icon variant reads as a G at 40px, where
            the full iridescent scene would be a blob. -->
-      <img class="brand-mark-img small" src="assets/g-pass-icon.svg" alt="G Pass" width="1024" height="1024">
+      <img class="brand-mark-img small" src="assets/g-pass-icon.svg" alt="G Pass" width="1024" height="1024" loading="lazy" decoding="async">
       <div>
         <div id="bizName" class="biz-name">G Pass</div>
         <div id="screenName" class="screen-name">Dashboard</div>
@@ -404,7 +411,7 @@
         <label>Checkout question 3 (optional)<input id="evQ3" placeholder="e.g. How did you hear about us?"></label>
         <label>Flyer — full poster, never cropped
           <input id="evFlyer" type="file" accept="image/*"></label>
-        <img id="evFlyerPreview" class="flyer-preview hidden" alt="Flyer preview">
+        <img id="evFlyerPreview" class="flyer-preview hidden" alt="Flyer preview" loading="lazy" decoding="async">
         <button type="button" id="evFlyerRemove" class="btn ghost hidden">Remove flyer</button>
         <p id="evError" class="error hidden"></p>
         <button type="submit" class="btn primary big">Save event</button>
