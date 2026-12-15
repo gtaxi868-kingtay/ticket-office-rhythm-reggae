@@ -243,7 +243,7 @@ function syncEventSelects() {
 function heroCardHTML(e) {
   const sub = [e.presenter, fmtDate(e.event_date), e.venue].filter(Boolean).join(" • ");
   const poster = e.flyer_url
-    ? `<img class="poster" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">`
+    ? `<img class="poster" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer" loading="lazy" decoding="async">`
     : `<div class="hero-fallback"><h3>${esc(e.name)}</h3><p>${esc(sub)}</p></div>`;
   return `<div class="hero-card" data-hero="${e.id}">${poster}
     <div class="hero-meta"><div class="ev-name">${esc(e.name)}</div>
@@ -429,13 +429,13 @@ function qrPayload(t) { return t.code + "|" + t.verify_code; }
 function openTicket(event, ticket) {
   currentTicket = { event, ticket };
   const poster = event.flyer_url
-    ? `<img class="ticket-poster" src="${esc(event.flyer_url)}" alt="Event flyer">`
+    ? `<img class="ticket-poster" src="${esc(event.flyer_url)}" alt="Event flyer" decoding="async">`
     : `<div class="ticket-hero-fallback"><h3>${esc(event.name)}</h3><p>${esc(event.presenter || "")}</p></div>`;
   $("ticketCard").innerHTML = `
     ${poster}
     <div class="perforation"></div>
     <div class="ticket-stub">
-      <img class="ticket-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560">
+      <img class="ticket-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560" decoding="async">
       <div style="font-weight:800;font-size:18px">${esc(event.name)}</div>
       <div class="muted">${esc([fmtDate(event.event_date), event.start_time, event.venue].filter(Boolean).join(" • "))}</div>
       <div style="margin-top:10px">Buyer: <strong>${esc(ticket.buyer_name || "—")}</strong></div>
@@ -451,21 +451,63 @@ function openTicket(event, ticket) {
   drawQr($("ticketQr"), qrPayload(ticket), 180);
 }
 
+/* Vendor QR libraries load on first use, never in the head: together they
+   are 150KB parser-blocking for two features most visits never touch
+   (ticket QR, door-scan fallback). The service worker precaches both, so
+   first use still works offline at a venue. A failed load resolves false
+   and every caller falls back to the printed verify code / manual entry.
+   Failure includes a fetch that hangs instead of failing (slow venue
+   Wi-Fi must not hang the ticket download or delay the scanner): after
+   4s the load resolves false and the cache entry is cleared, so the
+   next ask retries. The same clearing happens when a script "loads"
+   without defining its global (a captive portal answering 200 HTML) —
+   otherwise that false would be cached and QR dead until reload. A
+   script that lands late, after its timeout, is harmless: its handlers
+   are spent, they cannot clear a retry's cache entry, and if it did
+   define the global the next ask sees it and resolves true at once. */
+const vendorLoads = {};
+function loadVendor(src, globalName) {
+  if (window[globalName]) return Promise.resolve(true);
+  if (vendorLoads[src]) return vendorLoads[src];
+  let resolveLoad;
+  const load = new Promise((resolve) => { resolveLoad = resolve; });
+  vendorLoads[src] = load;
+  let settled = false;
+  const finish = (ok) => {
+    if (settled) return; /* late onload/onerror after the timeout: spent */
+    settled = true;
+    clearTimeout(timer);
+    if (!ok && vendorLoads[src] === load) delete vendorLoads[src];
+    resolveLoad(ok);
+  };
+  const timer = setTimeout(() => finish(false), 4000);
+  const el = document.createElement("script");
+  el.src = src; el.async = true;
+  el.onload = () => finish(!!window[globalName]);
+  el.onerror = () => finish(false);
+  document.head.appendChild(el);
+  return load;
+}
+window.__loadVendor = loadVendor; /* debug/verify handle, like __deck */
+
 /* Draw a QR code onto a canvas using the vendored qrcodejs build (no CDN —
-   a ticket must render even on venue Wi-Fi). Falls back silently: the
-   printed verify code below the QR still proves the ticket. */
-function drawQr(canvas, text, size) {
-  if (!canvas || !window.QRCode) return;
+   a ticket must render even on venue Wi-Fi), lazy-loaded on first use.
+   Resolves true when the QR was drawn. Falls back silently: the printed
+   verify code below the QR still proves the ticket. */
+async function drawQr(canvas, text, size) {
+  if (!canvas) return false;
+  if (!(await loadVendor("vendor/qrcode.min.js", "QRCode"))) return false;
   try {
     const tmp = document.createElement("div");
     new QRCode(tmp, { text: text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
     const src = tmp.querySelector("canvas");
-    if (!src) return;
+    if (!src) return false;
     canvas.width = size; canvas.height = size;
     const c2 = canvas.getContext("2d");
     c2.fillStyle = "#fff"; c2.fillRect(0, 0, size, size);
     c2.drawImage(src, 0, 0, size, size);
-  } catch (e) { /* verify code still printed */ }
+    return true;
+  } catch (e) { return false; /* verify code still printed */ }
 }
 
 /* Draw the downloadable ticket image: FULL flyer (natural ratio, never
@@ -535,8 +577,7 @@ async function downloadTicketImage() {
   ctx.font = "26px sans-serif"; ctx.fillStyle = "#6B7699";
   ctx.fillText((ticket.type_name || "") + " • " + money(ticket.price) + " • " + (ticket.paid ? "PAID" : "UNPAID"), W / 2, y); y += 26;
   const qc = document.createElement("canvas");
-  drawQr(qc, qrPayload(ticket), 220);
-  if (qc.width) ctx.drawImage(qc, W / 2 - 110, y);
+  if (await drawQr(qc, qrPayload(ticket), 220)) ctx.drawImage(qc, W / 2 - 110, y);
   y += 272;
   ctx.fillStyle = "#17203A"; ctx.font = "800 46px monospace"; ctx.fillText(ticket.code, W / 2, y); y += 42;
   ctx.font = "28px sans-serif"; ctx.fillStyle = "#6B7699";
@@ -679,6 +720,9 @@ async function startScan() {
   video.classList.remove("hidden"); $("scanStop").classList.remove("hidden"); $("scanBtn").classList.add("hidden");
   await video.play().catch(() => {});
   const detector = ("BarcodeDetector" in window) ? new window.BarcodeDetector({ formats: ["qr_code"] }) : null;
+  if (!detector && !(await loadVendor("vendor/jsQR.min.js", "jsQR"))) {
+    toast("Camera scanning is not available here — type the code instead.", 4200);
+  }
   const cv = document.createElement("canvas");
   const tick = async () => {
     if (!scanStream) return;
@@ -1289,15 +1333,35 @@ function rgbToHsl(r, g, b) {
   }
   return { h, s, l };
 }
+/* One measurement per flyer, shared by every surface that asks (deck
+   panel, noir card tints): the sampler used to re-fetch and re-decode the
+   same flyer for each caller. Pending callers queue on the one load; a
+   flyer that cannot be read resolves nobody and keeps the house tint,
+   exactly as before. Capped so data-URL keys cannot grow without bound. */
+const flyerTintCache = new Map();
 function flyerTint(url, cb) {
   if (!url || typeof cb !== "function") return;
+  const hit = flyerTintCache.get(url);
+  if (hit) {
+    if (hit.result) Promise.resolve().then(() => cb(hit.result));
+    else if (!hit.done) hit.cbs.push(cb);
+    return;
+  }
+  if (flyerTintCache.size >= 64) flyerTintCache.delete(flyerTintCache.keys().next().value);
+  const entry = { cbs: [cb], result: null, done: false };
+  flyerTintCache.set(url, entry);
+  const finish = (result) => {
+    entry.done = true; entry.result = result;
+    const cbs = entry.cbs; entry.cbs = [];
+    if (result) cbs.forEach((f) => f(result));
+  };
   try {
     const im = new Image();
     if (!/^data:/.test(url)) im.crossOrigin = "anonymous";
     im.onload = () => {
       try {
         const c = document.createElement("canvas"); c.width = 8; c.height = 8;
-        const x = c.getContext("2d"); if (!x) return;
+        const x = c.getContext("2d"); if (!x) { finish(null); return; }
         x.drawImage(im, 0, 0, 8, 8);
         const d = x.getImageData(0, 0, 8, 8).data;
         let r = 0, g = 0, b = 0, w = 0;
@@ -1307,13 +1371,14 @@ function flyerTint(url, cb) {
           const wt = mx / 255;
           r += d[i] * wt; g += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
         }
-        if (!w) return;
+        if (!w) { finish(null); return; }
         r = Math.round(r / w); g = Math.round(g / w); b = Math.round(b / w);
-        cb({ r, g, b, ...rgbToHsl(r, g, b) });
-      } catch (e) { /* image not readable: keep the house tint */ }
+        finish({ r, g, b, ...rgbToHsl(r, g, b) });
+      } catch (e) { finish(null); /* image not readable: keep the house tint */ }
     };
+    im.onerror = () => finish(null);
     im.src = url;
-  } catch (e) { /* keep the house tint */ }
+  } catch (e) { finish(null); /* keep the house tint */ }
 }
 
 function tintCard(el, url) {
@@ -1340,8 +1405,12 @@ function tintCard(el, url) {
    control on a near-black base. One builder for all three surfaces so
    the stub can never drift between them. */
 function eventStubHTML(e, opts) {
+  /* The first two stubs are on screen (focused + peek); the rest of the
+     line-up loads as it approaches. The ambient copy is decoration over
+     the same URL, so it always rides lazy/low behind the flyer itself. */
+  const eager = (opts.idx || 0) <= 1;
   const media = e.flyer_url
-    ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer">`
+    ? `<img class="pick-ambient" src="${esc(e.flyer_url)}" alt="" aria-hidden="true" loading="lazy" decoding="async" fetchpriority="low"><img class="pick-flyer" src="${esc(e.flyer_url)}" alt="${esc(e.name)} flyer" ${eager ? 'loading="eager"' : 'loading="lazy"'} decoding="async">`
     : `<div class="pick-noimg" aria-hidden="true">${esc((e.name || "?").trim().charAt(0).toUpperCase())}</div>`;
   /* Narrow rail stubs drop the year so the full day + start time fits
      without an ellipsis; the wide deck stub keeps the full date. */
@@ -1392,8 +1461,8 @@ async function openHome() {
     `<div class="seg">${dot("#E8930C", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
     `<div class="seg">${dot("#FF7A5C", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
   $("homeStats").classList.remove("hidden");
-  buildStubRail(homeRail, $("homeEvents"), evs.map((e) => eventStubHTML(e, {
-    compact: true,
+  buildStubRail(homeRail, $("homeEvents"), evs.map((e, i) => eventStubHTML(e, {
+    idx: i, compact: true,
     cls: "rail-card",
     attrs: `data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}"`,
     aria: "Get tickets for " + e.name,
@@ -1502,14 +1571,19 @@ function applyHomeFinder(f) {
    (the suite counts [data-store] in the rail). */
 let homeEventsList = [];
 const DECK_SPRING = { mass: 1, stiffness: 70, damping: 11 }; // ~6% overshoot, ~1.7s settle
-const reducedMotion = () => (typeof window.matchMedia === "function") && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let _rmFn = null, _rmMq = null;
+const reducedMotion = () => {
+  if (typeof window.matchMedia !== "function") return false;
+  if (window.matchMedia !== _rmFn) { _rmFn = window.matchMedia; _rmMq = _rmFn.call(window, "(prefers-reduced-motion: reduce)"); }
+  return !!(_rmMq && _rmMq.matches);
+};
 const deckReducedMotion = reducedMotion;
 
 function makeSwipeState() {
   return { x: 0, v: 0, target: 0, from: 0, index: 0, n: 0, step: 0, base: 0,
            raf: 0, running: false, dragging: false, holdToken: 0, tilt: 0 };
 }
-const deck = { ...makeSwipeState(), panelIndex: -1, glowFront: 0, events: [] };
+const deck = { ...makeSwipeState(), panelIndex: -1, glowFront: 0, events: [], dotEls: [], nearIndex: -1 };
 window.__deck = deck; /* debug/verify handle: spring state, target, index */
 
 function swipeNearest(s) {
@@ -1600,6 +1674,13 @@ function attachSwipeDrag(track, s, hooks) {
     startTrackX = s.x;
     try { track.setPointerCapture && track.setPointerCapture(e.pointerId); } catch (err) { /* no capture: moves still arrive */ }
   };
+  let dragRaf = 0, dragDx = 0;
+  const flushDrag = () => {
+    dragRaf = 0;
+    if (!s.dragging) return;
+    if (hooks.onDragMove) hooks.onDragMove(vel, dragDx);
+    hooks.apply();
+  };
   const move = (e) => {
     if (!s.dragging) return;
     const now = performance.now();
@@ -1616,13 +1697,16 @@ function attachSwipeDrag(track, s, hooks) {
     const hi = s.base, lo = s.base - (s.n - 1) * s.step;
     if (x > hi) x = hi + (x - hi) * 0.35;
     else if (x < lo) x = lo + (x - lo) * 0.35;
-    s.x = x;
-    if (hooks.onDragMove) hooks.onDragMove(vel, dx);
-    hooks.apply();
+    s.x = x; dragDx = dx;
+    /* Pointermove can fire faster than frames: state above is exact per
+       event, the DOM write coalesces to one apply per frame. Travelling
+       flips synchronously so the smear/blank starts with the gesture. */
     hooks.setTravelling(Math.abs(dx) > 8 && !reducedMotion());
+    if (!dragRaf) dragRaf = requestAnimationFrame(flushDrag);
   };
   const end = (e) => {
     if (!s.dragging) return;
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
     s.dragging = false;
     const dx = e.clientX - startX;
     const target = hooks.releaseTarget
@@ -1651,8 +1735,9 @@ function deckStep() {
   const track = $("homeDeckTrack"); if (!track || !track.children.length) return 0;
   return track.children[0].offsetWidth + 14; /* stub width + track gap */
 }
-function deckCardHTML(e) {
+function deckCardHTML(e, idx) {
   return eventStubHTML(e, {
+    idx: idx || 0,
     cls: "deck-card",
     attrs: `data-deck-slug="${esc(e.slug)}"`,
     aria: "Get tickets for " + e.name,
@@ -1664,8 +1749,18 @@ function deckSetTravelling(on) {
   const d = $("homeDeck"); if (!d) return;
   d.classList.toggle("travelling", on);
 }
+/* Only the stubs near the focus carry the travelling smear; the class
+   moves only when the nearest stub changes, never per frame. */
+function markNear(cards, nearest) {
+  cards.forEach((card, j) => card.classList.toggle("is-near", Math.abs(j - nearest) <= 2));
+}
 function deckApply() {
   const track = $("homeDeckTrack"); if (!track) return;
+  const nearest = swipeNearest(deck);
+  if (nearest !== deck.nearIndex) {
+    deck.nearIndex = nearest;
+    markNear([...track.children], nearest);
+  }
   /* The tilt rides in the same transform as the travel (one compositor
      property, never a layout read): while the deck is moving the cards lean
      a few degrees into the motion; settled, the transform is exactly the
@@ -1676,14 +1771,31 @@ function deckApply() {
   deckUpdatePanel();
 }
 function deckUpdateDots() {
-  const dots = $("homeDeckDots"); if (!dots) return;
-  const spans = dots.children;
+  const spans = deck.dotEls;
   if (!spans.length || !deck.step) return;
   const fi = (deck.base - deck.x) / deck.step;
   const nearest = swipeNearest(deck);
-  for (let j = 0; j < spans.length; j++) {
-    spans[j].classList.toggle("on", j === nearest);
-    spans[j].style.width = (8 + 14 * (1 - Math.min(1, Math.abs(j - fi)))).toFixed(1) + "px";
+  /* Width is a layout write, so only the dots the focus is passing
+     through are written, and only when the value actually changes;
+     every other dot already sits at its settled 8px. The lit class
+     moves only when the nearest stub changes. One exception: a jump
+     (a reduced-motion dot tap across the deck, a fast drag coalesced
+     into one frame) never passes through the in-between dots, so the
+     dot left wide at the old focus would stay wide — on a jump of
+     more than one stub every dot is rewritten once, which resets the
+     stale one to its settled width in the same frame it lands. */
+  const jumped = deck._dotFi == null || Math.abs(fi - deck._dotFi) > 1;
+  deck._dotFi = fi;
+  const lo = jumped ? 0 : Math.max(0, Math.floor(fi) - 1);
+  const hi = jumped ? spans.length - 1 : Math.min(spans.length - 1, Math.ceil(fi) + 1);
+  for (let j = lo; j <= hi; j++) {
+    const w = (8 + 14 * (1 - Math.min(1, Math.abs(j - fi)))).toFixed(1) + "px";
+    if (spans[j]._dotW !== w) { spans[j]._dotW = w; spans[j].style.width = w; }
+  }
+  if (deck._dotOn !== nearest) {
+    if (spans[deck._dotOn]) spans[deck._dotOn].classList.remove("on");
+    if (spans[nearest]) spans[nearest].classList.add("on");
+    deck._dotOn = nearest;
   }
 }
 /* Focused-event panel (the turntable's readout): the big name, organiser,
@@ -1694,13 +1806,13 @@ function deckUpdateDots() {
 function deckUpdatePanel() {
   if (!deck.n || !deck.step) return;
   const nearest = swipeNearest(deck);
+  if (nearest === deck.panelIndex) return; /* count/arrows/panel: nearest-change only */
+  deck.panelIndex = nearest;
   const count = $("homeDeckCount");
   if (count) count.textContent = String(nearest + 1).padStart(2, "0") + " / " + String(deck.n).padStart(2, "0");
   const prev = $("homeDeckPrev"), next = $("homeDeckNext");
   if (prev) prev.disabled = nearest <= 0;
   if (next) next.disabled = nearest >= deck.n - 1;
-  if (nearest === deck.panelIndex) return;
-  deck.panelIndex = nearest;
   const ev = (deck.events && deck.events.length ? deck.events : homeEventsList)[nearest];
   if (!ev) return;
   $("homeDeckPanelBy").textContent = ev.business_name || "";
@@ -1765,6 +1877,7 @@ function buildHomeDeck(evs) {
   deckStopSpring();
   deck.x = 0; deck.v = 0; deck.target = 0; deck.from = 0; deck.index = 0; deck.base = 0;
   deck.tilt = 0; deck.panelIndex = -1; deck.glowFront = 0;
+  deck.nearIndex = -1; deck._dotOn = -1; deck._dotFi = null; deck.dotEls = [];
   deck.n = evs.length;
   deck.events = evs;
   deck.holdToken++;
@@ -1791,7 +1904,7 @@ function buildHomeDeck(evs) {
     l.style.opacity = i === 0 ? "1" : "0";
     if (i === 1) l.style.background = "";
   });
-  track.innerHTML = evs.map(deckCardHTML).join("");
+  track.innerHTML = evs.map((e, j) => deckCardHTML(e, j)).join("");
   track.style.transform = "translate3d(0, 0, 0)";
   /* One card, no dots, no drag — but the card still taps through, and the
      panel still names it. */
@@ -1804,7 +1917,8 @@ function buildHomeDeck(evs) {
   wrap.classList.remove("hidden");
   /* Dots turn the deck: tapping one springs the turntable to that event,
      and the panel follows. */
-  dots.querySelectorAll("[data-deck-dot]").forEach((b) =>
+  deck.dotEls = [...dots.querySelectorAll("[data-deck-dot]")];
+  deck.dotEls.forEach((b) =>
     b.addEventListener("click", () => deckSpringTo(Number(b.getAttribute("data-deck-dot")), 0)));
   const prev = $("homeDeckPrev"), next = $("homeDeckNext");
   if (prev) prev.onclick = () => deckSpringTo(deck.index - 1, 0);
@@ -1850,7 +1964,7 @@ function deckAttachDrag(track) {
    rail snaps to the nearest stub (a flick from rest still moves one). */
 function makeStubRail(containerId) {
   const rail = { containerId, track: null, allCards: [], visibleCards: [],
-                 parallax: 0, sheenTimer: 0, resizeBound: false, ...makeSwipeState() };
+                 parallax: 0, sheenTimer: 0, resizeBound: false, focusIndex: -1, ...makeSwipeState() };
   rail.hooks = {
     apply: () => railApply(rail),
     setTravelling: (on) => { const c = $(rail.containerId); if (c) c.classList.toggle("travelling", on); },
@@ -1874,26 +1988,50 @@ function railApply(rail) {
   const track = rail.track;
   if (!track) return;
   track.style.transform = "translate3d(" + rail.x.toFixed(2) + "px, 0, 0)";
-  track.style.setProperty("--rail-parallax", rail.parallax.toFixed(1) + "px");
   const fi = rail.step ? (rail.base - rail.x) / rail.step : 0;
   const nearest = swipeNearest(rail);
   const flat = reducedMotion();
+  /* Focus class + near scope move only when the nearest stub changes. */
+  if (nearest !== rail.focusIndex) {
+    const prev = rail.visibleCards[rail.focusIndex];
+    if (prev) prev.classList.remove("is-focused");
+    const cur = rail.visibleCards[nearest];
+    if (cur) cur.classList.add("is-focused");
+    rail.focusIndex = nearest;
+    markNear(rail.visibleCards, nearest);
+  }
+  const parallax = rail.parallax.toFixed(1) + "px";
+  /* Per frame only the stubs near the focus are written. A far stub's
+     settled state (scale 0.96, dimmed, no lean) is written once as it
+     leaves the near zone and then left alone; the parallax variable
+     lives on the near cards themselves, never the track, so a frame
+     invalidates five card subtrees, not the whole line-up. */
   rail.visibleCards.forEach((card, j) => {
+    const near = Math.abs(j - fi) <= 2;
+    if (!near && card._railFar) return;
     const d = Math.min(1, Math.abs(j - fi)); /* 0 centred, 1 a full stub away */
-    card.classList.toggle("is-focused", j === nearest);
     if (flat) {
-      card.style.transform = "";
-      card.style.opacity = "";
+      if (card._railT !== "") { card._railT = ""; card.style.transform = ""; }
+      if (card._railO !== "") { card._railO = ""; card.style.opacity = ""; }
     } else {
       /* Focus is continuous, not a class flip: the centred stub lifts to
          1.045, a neighbour settles at 0.96 and dimmer, and they trade
          places smoothly as the rail travels. Lean rides in the same
-         transform, so a stub never carries two competing transforms. */
+         transform, so a stub never carries two competing transforms.
+         Far stubs settle flat (no lean) exactly as a landed rail. */
       const scale = 1.045 - 0.085 * d;
-      card.style.transform = "scale(" + scale.toFixed(3) + ")" +
-        (rail.tilt ? " rotate(" + rail.tilt.toFixed(2) + "deg)" : "");
-      card.style.opacity = (1 - 0.18 * d).toFixed(3);
+      const t = "scale(" + scale.toFixed(3) + ")" +
+        (near && rail.tilt ? " rotate(" + rail.tilt.toFixed(2) + "deg)" : "");
+      const o = (1 - 0.18 * d).toFixed(3);
+      if (card._railT !== t) { card._railT = t; card.style.transform = t; }
+      if (card._railO !== o) { card._railO = o; card.style.opacity = o; }
     }
+    if (near) {
+      if (card._railP !== parallax) { card._railP = parallax; card.style.setProperty("--rail-parallax", parallax); }
+    } else if (card._railP !== "0.0px") {
+      card._railP = "0.0px"; card.style.setProperty("--rail-parallax", "0.0px");
+    }
+    card._railFar = !near;
   });
 }
 function railSettled(rail) {
@@ -1921,9 +2059,12 @@ function resetStubRail(rail, keepIndex) {
   swipeStop(rail);
   rail.dragging = false; rail.v = 0; rail.tilt = 0; rail.parallax = 0;
   rail.holdToken++;
+  rail.focusIndex = -1;
   rail.allCards.forEach((c) => {
-    c.classList.remove("is-focused", "just-landed");
+    c.classList.remove("is-focused", "just-landed", "is-near");
     c.style.transform = ""; c.style.opacity = "";
+    c.style.removeProperty("--rail-parallax");
+    c._railFar = false; c._railT = null; c._railO = null; c._railP = null;
   });
   rail.visibleCards = rail.allCards.filter((c) => c.style.display !== "none");
   rail.n = rail.visibleCards.length;
@@ -1978,6 +2119,7 @@ function buildStubRail(rail, container, cardsHTML) {
 function railMessage(rail, container, html) {
   swipeStop(rail);
   rail.track = null; rail.allCards = []; rail.visibleCards = [];
+  rail.focusIndex = -1;
   rail.n = 0; rail.index = 0; rail.x = rail.target = rail.base = 0;
   rail.v = 0; rail.tilt = 0; rail.parallax = 0; rail.dragging = false;
   container.classList.remove("travelling", "rail-empty");
@@ -2203,8 +2345,8 @@ async function openShop() {
   applySkin(shopData.theme || "showstopper");
   $("shopBiz").textContent = shopData.business_name;
   const evs = shopData.events || [];
-  if (evs.length) buildStubRail(shopRail, $("shopEvents"), evs.map((e) => eventStubHTML(e, {
-    compact: true,
+  if (evs.length) buildStubRail(shopRail, $("shopEvents"), evs.map((e, i) => eventStubHTML(e, {
+    idx: i, compact: true,
     cls: "rail-card",
     attrs: `data-shop-ev="${e.id}"`,
     aria: "Buy tickets for " + e.name,
@@ -2431,7 +2573,7 @@ function updateShopSummary() {
     ? Array.from({ length: Math.min(totalQty, 10) }, () => "<i></i>").join("") +
       (totalQty > 10 ? "<em>+" + (totalQty - 10) + "</em>" : "")
     : "";
-  let html = `<div class="live-ticket-head"><img class="live-ticket-mark" src="assets/g-pass-stub.svg" alt="G Pass ticket" width="660" height="340"><span class="live-ticket-title">Your ticket</span>` +
+  let html = `<div class="live-ticket-head"><img class="live-ticket-mark" src="assets/g-pass-stub.svg" alt="G Pass ticket" width="660" height="340" decoding="async"><span class="live-ticket-title">Your ticket</span>` +
     `<span class="live-ticket-pips" data-pips="${totalQty}">${pips}<b>${totalQty} ticket${totalQty === 1 ? "" : "s"}</b></span></div>`;
   if (lines.length) {
     html += `<div class="live-ticket-lines">` + lines.map((l) => {
