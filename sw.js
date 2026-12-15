@@ -1,7 +1,7 @@
 // G Pass service worker — caches the app shell so the app OPENS
 // offline after the first load (venue Wi-Fi is not required to open it).
 // Live data still needs a connection; sales/check-ins are never faked offline.
-const CACHE = "ticket-office-v39";
+const CACHE = "g-pass-v44";
 const SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,16 @@ const SHELL = [
   "./app.js",
   "./config.js",
   "./manifest.webmanifest",
+  "./assets/g-pass-mark.png",
+  "./assets/g-pass-ticket-floating-header.webp",
+  "./assets/g-pass-ticket-floating-header.png",
+  "./assets/g-pass-mark.svg",
+  "./assets/g-pass-icon.svg",
+  "./assets/g-pass-stub.svg",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon-32.png",
   "./vendor/qrcode.min.js",
   "./vendor/jsQR.min.js"
 ];

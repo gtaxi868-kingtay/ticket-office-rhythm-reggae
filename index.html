@@ -9,17 +9,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Tickets">
-<meta name="theme-color" content="#7C3AED">
-<title>Ticket Office</title>
+<meta name="apple-mobile-web-app-title" content="G Pass">
+<meta name="theme-color" content="#0B0B0B">
+<title>G Pass</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="assets/g-pass-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsQR.min.js"></script>
 <script src="config.js"></script>
-<script>try { document.documentElement.dataset.theme = localStorage.getItem("to_theme") || "day"; document.documentElement.dataset.skin = localStorage.getItem("to_skin") || "fintech"; } catch (e) {}</script>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("to_theme") || "day"; var _skin = localStorage.getItem("to_skin"); document.documentElement.dataset.skin = ["showstopper", "noir", "premiere", "fintech", "gold", "pop", "sunset", "navy", "mono"].indexOf(_skin) >= 0 ? _skin : "showstopper"; } catch (e) { document.documentElement.dataset.skin = "showstopper"; }</script>
 </head>
 <body>
 <!-- Horizontal motion-blur filter for the home deck while it travels (Zee Palm reel:
@@ -37,16 +39,22 @@
       <button type="button" data-home-go="browse">Browse events</button>
       <button type="button" data-home-go="host">Hosting an event?</button>
     </nav>
-    <div class="brand-mark"></div>
-    <h1 style="text-align:center">Ticket Office</h1>
+    <!-- G Pass hero mark: Taylor's chosen show-stopper ticket, cut out of
+         its scene so it floats on transparency above the wordmark. -->
+    <picture>
+      <source srcset="assets/g-pass-ticket-floating-header.webp" type="image/webp">
+      <img class="brand-mark-img floating-ticket-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514">
+    </picture>
+    <h1 style="text-align:center">G Pass</h1>
     <p class="muted" style="text-align:center">Events on sale now — tap one to get your tickets.</p>
     <div id="homeStats" class="stats-pill hidden"></div>
     <div class="search-pill"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="homeSearch" type="search" placeholder="Search events, places, organisers" autocomplete="off" aria-label="Search events"></div>
     <!-- Find your night: live-count chips over real event data (date and
-         from-price). A chip filters the deck + grid; re-tap to clear. -->
+         from-price). A chip filters the deck + rail; re-tap to clear. -->
     <p class="finder-label">Find your night</p>
     <div id="homeFinder" class="finder-chips" role="group" aria-label="Find your night"></div>
-    <!-- Home deck: one swipeable featured card at a time; the full directory grid stays below.
+    <!-- Home deck: one swipeable featured card at a time; the full directory
+         is the swipeable stub rail below (focused stub centred, neighbours peeking).
          Turntable furniture: prev/next arrows + dots + progress readout, and a
          focused-event panel (text beside/below the card, never over the flyer)
          whose accent glow cross-fades to each event's own flyer tint. -->
@@ -86,7 +94,9 @@
         <div id="homeSearchSuggest" class="search-suggest"></div>
       </div>
     </div>
-    <div id="homeEvents" class="pick-grid"></div>
+    <!-- Directory rail: vertical ticket stubs in a swipeable line-up on the
+         deck's spring. The track and stubs are built by buildStubRail. -->
+    <div id="homeEvents" class="stub-rail" role="region" aria-label="All events — swipe sideways"></div>
     <div class="card host-card">
       <h2>Hosting an event?</h2>
       <p class="muted">Open your own ticket store in about a minute: your own shop link, your own team, your money paid straight to your bank. Free for your first 30 days.</p>
@@ -101,14 +111,14 @@
       </form>
       <div id="signupDone" class="hidden"></div>
     </div>
-    <p class="tiny muted" style="text-align:center;margin-top:14px">Powered by Ticket Office</p>
+    <p class="tiny muted" style="text-align:center;margin-top:14px">Powered by G Pass</p>
   </div>
 </section>
 
 <section id="loginScreen" class="login-wrap">
   <div class="login-card">
-    <div class="brand-mark" aria-hidden="true"></div>
-    <h1 id="loginBiz">Ticket Office</h1>
+    <img class="brand-mark-img login-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560">
+    <h1 id="loginBiz">G Pass</h1>
     <p class="muted" id="loginSub">Who's working?</p>
 
     <!-- team picker -->
@@ -174,7 +184,9 @@
     <h1 id="shopBiz">Ticket shop</h1>
     <p class="muted">Pick your event, place your order, then pay by bank transfer.
       Your tickets are confirmed when the organiser accepts your order.</p>
-    <div id="shopEvents" class="pick-grid"></div>
+    <!-- Buyer-shop rail: the same swipeable stub line-up as the home
+         directory; tap a stub (or its Buy Tickets control) to order. -->
+    <div id="shopEvents" class="stub-rail" role="region" aria-label="Events on sale — swipe sideways"></div>
     <div class="steps-bar hidden" id="shopSteps"><span data-step="1"><b>1</b> Tickets</span><span data-step="2"><b>2</b> Your details</span><span data-step="3"><b>3</b> Done</span></div>
     <form id="shopForm" class="hidden">
       <div id="shopHero" class="shop-hero hidden">
@@ -255,7 +267,7 @@
         <button type="button" class="btn primary big ts-sec ts-done" style="--i:3" data-close-type-sheet>Done</button>
       </div>
     </div>
-    <p class="tiny muted" style="text-align:center;margin-top:14px">Powered by Ticket Office</p>
+    <p class="tiny muted" style="text-align:center;margin-top:14px">Powered by G Pass</p>
   </div>
 </section>
 
@@ -263,9 +275,11 @@
 <div id="app" class="hidden">
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-mark small" aria-hidden="true"></div>
+      <!-- Small-size mark: the icon variant reads as a G at 40px, where
+           the full iridescent scene would be a blob. -->
+      <img class="brand-mark-img small" src="assets/g-pass-icon.svg" alt="G Pass" width="1024" height="1024">
       <div>
-        <div id="bizName" class="biz-name">Ticket Office</div>
+        <div id="bizName" class="biz-name">G Pass</div>
         <div id="screenName" class="screen-name">Dashboard</div>
       </div>
     </div>
@@ -474,7 +488,7 @@
           <li>Open this link in <strong>Safari</strong> (not inside WhatsApp).</li>
           <li>Tap the <strong>Share</strong> button (square with an arrow pointing up).</li>
           <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-          <li>Tap <strong>Add</strong>. The Tickets icon is now on your home screen.</li>
+          <li>Tap <strong>Add</strong>. The G Pass icon is now on your home screen.</li>
           <li>Open it from the icon — it works full-screen and opens even with no signal after the first load.</li>
         </ol>
         <h3>Android</h3>
