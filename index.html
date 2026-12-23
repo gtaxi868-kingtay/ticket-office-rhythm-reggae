@@ -49,8 +49,8 @@
       <source srcset="assets/g-pass-ticket-floating-header-680.webp 680w, assets/g-pass-ticket-floating-header.webp 1000w" sizes="(max-width: 395px) 86vw, 340px" type="image/webp">
       <img class="brand-mark-img floating-ticket-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514" decoding="async" fetchpriority="high">
     </picture>
-    <h1 style="text-align:center">G Pass</h1>
-    <p class="muted" style="text-align:center">Events on sale now — tap one to get your tickets.</p>
+    <h1 style="text-align:center">Events on sale now</h1>
+    <p class="muted" style="text-align:center">Tap an event to get your tickets.</p>
     <div id="homeStats" class="stats-pill hidden"></div>
     <div class="search-pill"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><input id="homeSearch" type="search" placeholder="Search events, places, organisers" autocomplete="off" aria-label="Search events"></div>
     <!-- Find your night: live-count chips over real event data (date and
@@ -63,6 +63,7 @@
          focused-event panel (text beside/below the card, never over the flyer)
          whose accent glow cross-fades to each event's own flyer tint. -->
     <div id="homeDeck" class="home-deck hidden">
+      <p class="stage-label deck-label">Featured</p>
       <div id="homeDeckTrack" class="deck-track"></div>
       <div id="homeDeckPager" class="deck-pager">
         <button id="homeDeckPrev" type="button" class="deck-arrow" aria-label="Previous event">&lsaquo;</button>
@@ -214,10 +215,15 @@
       <label>Your name<input id="shopName" autocomplete="name" placeholder="Full name"></label>
       <label>Your WhatsApp number<input id="shopPhone" type="tel" placeholder="1868..."></label>
       <p id="shopError" class="error hidden"></p>
+      <div id="shopHeroTotal" class="order-hero-total hidden" aria-live="polite"></div>
       <button type="submit" class="btn primary big">Place order</button>
       <div id="shopFormBankBox" class="hidden">
         <h3>Pay by bank transfer</h3>
         <pre id="shopFormBank" class="bank-box"></pre>
+      </div>
+      <div id="shopNoBank" class="no-bank-note hidden">
+        <h3>Pay by bank transfer</h3>
+        <p>This organiser has not added their bank details here yet. Place your order and they will send you their payment details on WhatsApp to complete it.</p>
       </div>
       <label>Already paid? Attach your transfer receipt (screenshot or PDF)
         <input id="shopReceipt" type="file" accept="image/*,.pdf"></label>
@@ -233,6 +239,10 @@
         <pre id="shopBank" class="bank-box"></pre>
         <button id="shopCopyBank" type="button" class="btn">Copy bank details</button>
         <a id="shopBankApp" class="btn primary big hidden" target="_blank" rel="noopener"></a>
+      </div>
+      <div id="shopDoneNoBank" class="no-bank-note hidden">
+        <h3>How to pay</h3>
+        <p>The organiser has not added bank details here yet. They will contact you on WhatsApp with how to pay for this order.</p>
       </div>
       <div id="shopCardBox" class="hidden">
         <h3>Pay by card</h3>

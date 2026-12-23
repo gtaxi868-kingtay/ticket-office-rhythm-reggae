@@ -11,7 +11,7 @@
 // that first use is instant even on slow venue Wi-Fi. The 724KB header PNG fallback, the 512/apple
 // install icons and the mark/stub SVGs are runtime-cached on first use
 // instead of taxing every install.
-const CACHE = "g-pass-v47";
+const CACHE = "g-pass-v48";
 const SHELL = [
   "./",
   "./index.html",

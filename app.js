@@ -1548,6 +1548,7 @@ function eventStubHTML(e, opts) {
           <div class="pick-title stub-title">${esc(e.name)}</div>
           <button type="button" class="pick-cta stub-cta" tabindex="-1">${opts.cta}</button>
         </div>
+      ${opts.shade || ""}
       </div>
     </div>`;
 }
@@ -1607,6 +1608,36 @@ function bindStubFlyers(root) {
   });
 }
 
+/* Direction 1 directory rows (23 Dec 2026): the home directory is a
+   ranked list, four facts only — date, name, venue, price. Rows are
+   keyed by event id, so search and finder filtering act per event
+   (the old rail keyed by shop slug, which hid or showed every event
+   of a shop together). The shop screen keeps its stub rail. */
+function homeRowHTML(e) {
+  const dt = e.event_date ? new Date(e.event_date + "T12:00:00") : null;
+  const day = dt ? dt.getDate() : "";
+  const mon = dt ? dt.toLocaleDateString("en-GB", { month: "short" }).toUpperCase() : "";
+  const price = e.from_price != null ? (Number(e.from_price) === 0 ? "Free" : money(e.from_price)) : "";
+  const meta = [e.venue || (e.business_name ? "Presented by " + e.business_name : ""), e.start_time].filter(Boolean).join(" · ");
+  return `<article class="ev-row" data-store="${esc(e.slug)}" data-eid="${esc(e.id)}" role="button" tabindex="0" aria-label="Get tickets for ${esc(e.name)}">
+      <div class="ev-row-date"><div class="ev-row-day">${day}</div><div class="ev-row-mon">${esc(mon)}</div></div>
+      <div class="ev-row-main"><div class="ev-row-name">${esc(e.name)}</div>${meta ? `<div class="ev-row-meta">${esc(meta)}</div>` : ""}</div>
+      ${price ? `<span class="ev-row-price">${esc(price)}</span>` : ""}
+    </article>`;
+}
+function buildHomeRows(evs) {
+  const box = $("homeEvents");
+  if (!box) return;
+  box.classList.add("ev-rows");
+  box.innerHTML = `<p class="stage-label">All events</p>` +
+    evs.map((e) => homeRowHTML(e)).join("") +
+    `<p id="homeRowsEmpty" class="muted hidden" style="margin:6px 2px 10px">No events match — try another search or filter.</p>`;
+  box.querySelectorAll(".ev-row").forEach((row) =>
+    row.addEventListener("keydown", (ev2) => {
+      if (ev2.key === "Enter" || ev2.key === " ") { ev2.preventDefault(); row.click(); }
+    }));
+}
+
 async function openHome() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.add("hidden");
@@ -1614,6 +1645,7 @@ async function openHome() {
   $("homeScreen").classList.remove("hidden");
   applySkin("showstopper");
   $("homeDeck").classList.add("hidden");
+  $("homeEvents").classList.remove("ev-rows");
   railMessage(homeRail, $("homeEvents"), "<p class='muted'>Loading events…</p>");
   let r;
   try { r = await rpc("public_events", {}); }
@@ -1637,13 +1669,7 @@ async function openHome() {
     `<div class="seg">${dot("#E8930C", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
     `<div class="seg">${dot("#FF7A5C", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
   $("homeStats").classList.remove("hidden");
-  buildStubRail(homeRail, $("homeEvents"), evs.map((e, i) => eventStubHTML(e, {
-    idx: i,
-    cls: "rail-card",
-    attrs: `data-store="${esc(e.slug)}" data-search="${esc((e.name + " " + e.business_name + " " + (e.venue || "")).toLowerCase())}"`,
-    aria: "Get tickets for " + e.name,
-    cta: "Get Tickets"
-  })).join(""));
+  buildHomeRows(evs);
   $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
     b.addEventListener("click", () => goStore(b.dataset.store)));
   buildHomeDeck(evs);
@@ -1666,13 +1692,25 @@ function homeVisibleEvents() {
 }
 function filterHomeEvents(q) {
   homeSearchQuery = q || "";
-  if (!homeEventsList.length) return; /* still loading: never flash an empty deck/rail */
-  const visible = new Set(homeVisibleEvents().map((e) => e.slug));
-  $("homeEvents").querySelectorAll(".pick-card").forEach((c) => {
-    c.style.display = visible.has(c.dataset.store) ? "" : "none";
-  });
-  resetStubRail(homeRail, false);
-  buildHomeDeck(homeVisibleEvents());
+  if (!homeEventsList.length) return; /* still loading: never flash an empty deck/rows */
+  const vis = homeVisibleEvents();
+  const rows = $("homeEvents").querySelectorAll(".ev-row");
+  if (rows.length) {
+    /* Rows are keyed per event id: a match shows exactly that event. */
+    const visIds = new Set(vis.map((e) => e.id));
+    rows.forEach((c) => {
+      c.style.display = visIds.has(c.getAttribute("data-eid")) ? "" : "none";
+    });
+    const empty = $("homeRowsEmpty");
+    if (empty) empty.classList.toggle("hidden", vis.length > 0);
+  } else {
+    const visible = new Set(vis.map((e) => e.slug));
+    $("homeEvents").querySelectorAll(".pick-card").forEach((c) => {
+      c.style.display = visible.has(c.dataset.store) ? "" : "none";
+    });
+    resetStubRail(homeRail, false);
+  }
+  buildHomeDeck(vis);
 }
 
 /* ---------------- Find your night (premium finder pattern): four chips
@@ -1909,12 +1947,33 @@ function deckStep() {
   return track.children[0].offsetWidth + 14; /* stub width + track gap */
 }
 function deckCardHTML(e, idx) {
+  /* Direction 1 (23 Dec 2026): the featured card carries its name, meta,
+     from-price and one Get Tickets pill on a shade inside the photo
+     itself. The separate focused-event panel is retired (its clipped
+     side box was the fault); the whole card still taps through to the
+     shop, so the shade is visual only and never intercepts the tap. */
+  const dt = e.event_date ? new Date(e.event_date + "T12:00:00") : null;
+  const chip = dt
+    ? dt.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase() + " " + dt.getDate() + " " +
+      dt.toLocaleDateString("en-GB", { month: "short" }).toUpperCase()
+    : "";
+  const meta = [fmtDate(e.event_date), e.start_time, e.venue].filter(Boolean).join(" • ");
+  const price = e.from_price != null ? "from " + money(e.from_price) : "";
+  const shade = `<div class="deck-shade" aria-hidden="true">
+      ${chip ? `<span class="deck-shade-chip">${esc(chip)}</span>` : ""}
+      <div class="deck-shade-foot">
+        <div class="deck-shade-name">${esc(e.name || "")}</div>
+        ${meta ? `<div class="deck-shade-meta">${esc(meta)}</div>` : ""}
+        <div class="deck-shade-row">${price ? `<span class="deck-shade-price">${esc(price)}</span>` : ""}<span class="deck-shade-cta">Get Tickets</span></div>
+      </div>
+    </div>`;
   return eventStubHTML(e, {
     idx: idx || 0,
     cls: "deck-card",
     attrs: `data-deck-slug="${esc(e.slug)}"`,
     aria: "Get tickets for " + e.name,
-    cta: "Get Tickets"
+    cta: "Get Tickets",
+    shade
   });
 }
 function deckSetTravelling(on) {
@@ -2572,6 +2631,10 @@ function selectShopEvent(id) {
   const bank = ((shopData && shopData.bank_details) || "").trim();
   $("shopFormBankBox").classList.toggle("hidden", !bank);
   if (bank) $("shopFormBank").textContent = bank;
+  /* No bank details set: say so plainly and calmly in the form itself,
+     never a silent blank where the payment route should be. */
+  const nb = $("shopNoBank");
+  if (nb) nb.classList.toggle("hidden", !!bank);
   updateShopSummary();
   $("shopForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -2764,6 +2827,17 @@ function updateShopSummary() {
     html += "<p class=\"muted\">Choose your tickets above.</p>";
   }
   $("shopSummary").innerHTML = html;
+  /* The order's one hero: the total at full scale above the Place
+     order pill (the transfer-screen standard, 23 Dec 2026). With a
+     payment plan the deposit due today rides under it. */
+  const ht = $("shopHeroTotal");
+  if (ht) {
+    ht.classList.toggle("hidden", !lines.length);
+    if (lines.length) {
+      ht.innerHTML = `<span class="oht-label">Total</span><span class="oht-amount">${money(total)}</span>` +
+        (planPct ? `<span class="oht-plan">or ${money(Math.round(total * planPct) / 100)} deposit today</span>` : "");
+    }
+  }
   shopDropTypeId = null; /* the drop plays once, on the render that follows the tap */
   const submitBtn = document.querySelector("#shopForm button[type=submit]");
   // Never overwrite the button while it is mid-animation (spinner/tick):
@@ -2968,11 +3042,17 @@ async function submitShopOrder(ev) {
     (r.deposit_due != null
       ? "This event offers a payment plan: pay the deposit of " + money(r.deposit_due) + " now and the balance later. "
       : "") +
-    "Pay using the details below" + (num ? ", then send your order to the organiser on WhatsApp" : "") + ". " +
+    ((r.bank_details || "").trim()
+      ? "Pay using the details below" + (num ? ", then send your order to the organiser on WhatsApp" : "")
+      : (r.card_link || "").trim()
+        ? "Pay by card using the link below"
+        : "The organiser will contact you on WhatsApp with how to pay") + ". " +
     "Your tickets are confirmed once the organiser accepts the order." +
     (receiptUrl ? " Your receipt was attached to the order." : "");
   const bank = (r.bank_details || "").trim();
   $("shopBankBox").classList.toggle("hidden", !bank);
+  const dnb = $("shopDoneNoBank");
+  if (dnb) dnb.classList.toggle("hidden", !!bank);
   if (bank) {
     $("shopBank").textContent = bank;
     const dueEl = $("shopBankDue");
