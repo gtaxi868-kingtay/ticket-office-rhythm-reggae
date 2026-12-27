@@ -1710,7 +1710,7 @@ function renderHomeStage(evs) {
         ${homeArtHTML(e, "gp-slide-art")}
         <span class="gp-slide-fade" aria-hidden="true"></span>
         <div class="gp-slide-copy">
-          <p class="gp-kicker">${i === 0 ? "Next up" : "Coming up"}${e.business_name ? " · " + esc(e.business_name) : ""}</p>
+          <p class="gp-label">${esc(e.business_name || "G Pass")}</p>
           <h2 class="gp-title">${esc(e.name)}</h2>
           ${meta ? `<p class="gp-meta">${esc(meta)}</p>` : ""}
           <div class="gp-actions">
@@ -1744,16 +1744,14 @@ function renderHomeRails(evs) {
     { title: "Free entry", list: evs.filter((e) => Number(e.from_price) === 0) }
   ].filter((g) => g.list.length);
   box.innerHTML = groups.map((g) => `<section class="gp-rail" aria-label="${esc(g.title)}">
-      <div class="gp-rail-head"><h3>${esc(g.title)}</h3><span class="gp-rail-count">${g.list.length}</span></div>
+      <div class="gp-rail-head"><h3>${esc(g.title)}</h3><span class="gp-rail-count">${g.list.length}</span><span class="gp-rail-chev" aria-hidden="true">›</span></div>
       <div class="gp-rail-track">${g.list.map((e) => {
         const dt = e.event_date ? new Date(e.event_date + "T12:00:00") : null;
         const when = dt ? dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
-        const sub = [e.venue, homePriceText(e)].filter(Boolean).join(" · ");
         return `<button type="button" class="gp-poster" data-go-store="${esc(e.slug)}" aria-label="Get tickets for ${esc(e.name)}">
             ${homeArtHTML(e, "gp-poster-art")}
-            ${when ? `<span class="gp-poster-when">${esc(when)}</span>` : ""}
             <span class="gp-poster-name">${esc(e.name)}</span>
-            ${sub ? `<span class="gp-poster-sub">${esc(sub)}</span>` : ""}
+            <span class="gp-poster-sub">${esc([when, homePriceText(e)].filter(Boolean).join(" · "))}</span>
           </button>`;
       }).join("")}</div>
     </section>`).join("");
@@ -2565,9 +2563,11 @@ function homeSearchSheetFlip(fromRect) {
     sheet.style.opacity = "1";
   });
 }
-function openHomeSearch() {
+let homeSearchOrigin = null;
+function openHomeSearch(origin) {
   if (searchPanelOpen) return;
-  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  homeSearchOrigin = origin || null;
+  const panel = $("homeSearchPanel"), pill = homeSearchOrigin || document.querySelector(".search-pill");
   if (!panel || !pill) return;
   searchPanelOpen = true;
   const pillRect = pill.getBoundingClientRect();
@@ -2586,7 +2586,7 @@ function closeHomeSearch() {
   if (!searchPanelOpen) return;
   searchPanelOpen = false;
   clearInterval(searchHintTimer);
-  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  const panel = $("homeSearchPanel"), pill = homeSearchOrigin || document.querySelector(".search-pill");
   const sheet = document.querySelector(".search-panel-sheet");
   if (!panel || !sheet) return;
   panel.setAttribute("aria-hidden", "true");
@@ -2610,6 +2610,15 @@ function wireHomeSearch() {
   const pill = document.querySelector(".search-pill");
   const si = $("homeSearch"), pi = $("homeSearchPanelInput");
   if (pill) pill.addEventListener("click", () => openHomeSearch());
+  const sb = $("gpSearchBtn");
+  if (sb) sb.addEventListener("click", () => openHomeSearch(sb));
+  document.querySelectorAll("[data-gp-tab]").forEach((t) => t.addEventListener("click", () => {
+    const go = t.getAttribute("data-gp-tab");
+    if (go === "search") return openHomeSearch(t);
+    document.querySelectorAll("[data-gp-tab]").forEach((x) => { const on = x === t; x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+    if (go === "top") window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+    if (go === "host") { const h = document.querySelector(".host-card"); if (h) h.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); }
+  }));
   if (si) si.addEventListener("focus", () => openHomeSearch());
   if (pi) pi.addEventListener("input", () => {
     const q = pi.value;
