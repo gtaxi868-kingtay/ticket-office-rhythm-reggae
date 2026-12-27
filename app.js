@@ -1652,6 +1652,114 @@ function sellableEvent(e) {
   return !!String(e.venue || "").trim() && !!String(e.start_time || "").trim();
 }
 
+
+/* ---------------- Stage home (27 Dec 2026) ----------------
+   One stage for the next shows (up to five, the soonest first), then poster
+   rails grouped by when. Every card opens that organiser's shop, the same
+   door the directory rows use. Cards carry data-go-store, never data-store,
+   so nothing counting the directory's [data-store] changes. Flyers are the
+   event's own artwork, shown whole (contain) over a blur of themselves. */
+let stageIndex = 0, stageTimer = null;
+function homePriceText(e) {
+  if (e.from_price == null) return "";
+  return Number(e.from_price) === 0 ? "Free entry" : "from " + money(e.from_price);
+}
+function homeArtHTML(e, cls) {
+  const f = e.flyer_url ? String(e.flyer_url) : "";
+  if (!f) return `<span class="${cls} gp-art-none" aria-hidden="true"><img src="assets/g-pass-stub.svg" alt="" decoding="async"></span>`;
+  return `<span class="${cls}"><span class="gp-art-blur" style="background-image:url('${esc(f)}')"></span><img class="gp-art-img" src="${esc(f)}" alt="Flyer for ${esc(e.name)}" decoding="async" loading="lazy"></span>`;
+}
+function quietStageHTML() {
+  return `<div class="gp-quiet">
+      <picture>
+        <source srcset="assets/g-pass-ticket-floating-header-680.webp 680w, assets/g-pass-ticket-floating-header.webp 1000w" sizes="(max-width: 395px) 86vw, 340px" type="image/webp">
+        <img class="gp-quiet-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514" decoding="async" fetchpriority="high">
+      </picture>
+      <h1 class="gp-quiet-title">The stage is quiet tonight</h1>
+      <p class="gp-quiet-copy">Shows appear here the moment an organiser opens sales. Check back soon, or open your own ticket store below.</p>
+    </div>`;
+}
+function stageShow(i) {
+  const box = $("homeStage"); if (!box) return;
+  const slides = box.querySelectorAll(".gp-slide"); if (!slides.length) return;
+  stageIndex = (i + slides.length) % slides.length;
+  slides.forEach((sl, k) => { sl.classList.toggle("on", k === stageIndex); sl.setAttribute("aria-hidden", k === stageIndex ? "false" : "true"); });
+  box.querySelectorAll(".gp-dot").forEach((d, k) => d.classList.toggle("on", k === stageIndex));
+}
+function stageAuto() {
+  clearInterval(stageTimer);
+  const n = ($("homeStage") || document).querySelectorAll(".gp-slide").length;
+  if (n > 1 && !reducedMotion()) stageTimer = setInterval(() => stageShow(stageIndex + 1), 6500);
+}
+function renderHomeStage(evs) {
+  const box = $("homeStage"); if (!box) return;
+  clearInterval(stageTimer);
+  stageIndex = 0;
+  if (!homeEventsList.length) { box.className = "gp-stage is-quiet"; box.innerHTML = quietStageHTML(); return; }
+  if (!evs.length) {
+    box.className = "gp-stage is-nomatch";
+    box.innerHTML = `<div class="gp-nomatch"><p class="gp-quiet-title">Nothing matches that</p><p class="gp-quiet-copy">Try another search or clear the filter.</p></div>`;
+    return;
+  }
+  const feat = evs.slice(0, 5);
+  box.className = "gp-stage";
+  box.innerHTML = feat.map((e, i) => {
+    const meta = [fmtDate(e.event_date), e.start_time, e.venue].filter(Boolean).join(" · ");
+    const price = homePriceText(e);
+    return `<article class="gp-slide${i === 0 ? " on" : ""}" aria-hidden="${i === 0 ? "false" : "true"}" aria-roledescription="slide" aria-label="${i + 1} of ${feat.length}">
+        ${homeArtHTML(e, "gp-slide-art")}
+        <span class="gp-slide-fade" aria-hidden="true"></span>
+        <div class="gp-slide-copy">
+          <p class="gp-kicker">${i === 0 ? "Next up" : "Coming up"}${e.business_name ? " · " + esc(e.business_name) : ""}</p>
+          <h2 class="gp-title">${esc(e.name)}</h2>
+          ${meta ? `<p class="gp-meta">${esc(meta)}</p>` : ""}
+          <div class="gp-actions">
+            <button type="button" class="btn primary gp-cta" data-go-store="${esc(e.slug)}">Get tickets</button>
+            ${price ? `<span class="gp-price">${esc(price)}</span>` : ""}
+          </div>
+        </div>
+      </article>`;
+  }).join("") + (feat.length > 1
+    ? `<div class="gp-dots" role="tablist" aria-label="Featured shows">${feat.map((e, i) => `<button type="button" role="tab" class="gp-dot${i === 0 ? " on" : ""}" data-stage-go="${i}" aria-label="Show ${esc(e.name)}"></button>`).join("")}</div>`
+    : "");
+  box.querySelectorAll("[data-stage-go]").forEach((d) => d.addEventListener("click", () => { stageShow(Number(d.dataset.stageGo)); stageAuto(); }));
+  box.querySelectorAll("[data-go-store]").forEach((b) => b.addEventListener("click", () => goStore(b.dataset.goStore)));
+  let x0 = null;
+  box.ontouchstart = (ev) => { x0 = ev.touches[0].clientX; };
+  box.ontouchend = (ev) => {
+    if (x0 == null) return;
+    const dx = ev.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 44) { stageShow(stageIndex + (dx < 0 ? 1 : -1)); stageAuto(); }
+  };
+  stageAuto();
+}
+function renderHomeRails(evs) {
+  const box = $("homeRails"); if (!box) return;
+  if (!evs.length) { box.innerHTML = ""; return; }
+  const today = new Date(trinidadToday() + "T00:00:00");
+  const daysOut = (e) => (new Date(e.event_date + "T00:00:00") - today) / 864e5;
+  const groups = [
+    { title: "This week", list: evs.filter((e) => daysOut(e) <= 7) },
+    { title: "Further out", list: evs.filter((e) => daysOut(e) > 7) },
+    { title: "Free entry", list: evs.filter((e) => Number(e.from_price) === 0) }
+  ].filter((g) => g.list.length);
+  box.innerHTML = groups.map((g) => `<section class="gp-rail" aria-label="${esc(g.title)}">
+      <div class="gp-rail-head"><h3>${esc(g.title)}</h3><span class="gp-rail-count">${g.list.length}</span></div>
+      <div class="gp-rail-track">${g.list.map((e) => {
+        const dt = e.event_date ? new Date(e.event_date + "T12:00:00") : null;
+        const when = dt ? dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
+        const sub = [e.venue, homePriceText(e)].filter(Boolean).join(" · ");
+        return `<button type="button" class="gp-poster" data-go-store="${esc(e.slug)}" aria-label="Get tickets for ${esc(e.name)}">
+            ${homeArtHTML(e, "gp-poster-art")}
+            ${when ? `<span class="gp-poster-when">${esc(when)}</span>` : ""}
+            <span class="gp-poster-name">${esc(e.name)}</span>
+            ${sub ? `<span class="gp-poster-sub">${esc(sub)}</span>` : ""}
+          </button>`;
+      }).join("")}</div>
+    </section>`).join("");
+  box.querySelectorAll("[data-go-store]").forEach((b) => b.addEventListener("click", () => goStore(b.dataset.goStore)));
+}
+
 async function openHome() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.add("hidden");
@@ -1659,6 +1767,7 @@ async function openHome() {
   $("homeScreen").classList.remove("hidden");
   applySkin("showstopper");
   $("homeDeck").classList.add("hidden");
+  { const st = $("homeStage"); if (st) { st.className = "gp-stage is-loading"; st.innerHTML = `<div class="gp-skel" aria-label="Loading shows"></div>`; } }
   $("homeEvents").classList.remove("ev-rows");
   railMessage(homeRail, $("homeEvents"), "<p class='muted'>Loading events…</p>");
   let r;
@@ -1671,7 +1780,11 @@ async function openHome() {
   renderHomeFinder();
   if (!evs.length) {
     $("homeStats").classList.add("hidden");
-    railMessage(homeRail, $("homeEvents"), "<p class='muted'>No events on sale right now — check back soon.</p>");
+    railMessage(homeRail, $("homeEvents"), "");
+    renderHomeStage([]);
+    renderHomeRails([]);
+    { const sp = document.querySelector("#homeScreen .search-pill"); if (sp) sp.classList.add("hidden"); }
+    $("homeEvents").classList.add("hidden");
     return;
   }
   const today0 = new Date(); today0.setHours(0, 0, 0, 0);
@@ -1682,11 +1795,14 @@ async function openHome() {
     `<div class="seg">${dot("#F05537", '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}<span><span class="num">${evs.length}</span><span class="lab">Events on sale</span></span></div>` +
     `<div class="seg">${dot("#E8930C", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span><span class="num">${inWeek}</span><span class="lab">This week</span></span></div>` +
     `<div class="seg">${dot("#FF7A5C", '<path d="M12 3c.8 2.8-2.2 4.6-2.2 7a4.2 4.2 0 0 0 8.4 0c0-1.4-.4-2.4-.9-3.4-1.1 1-1.9 1.6-1.9 1.6.2-2-.9-4-3.4-5.2z"/>')}<span><span class="num">${soldTotal}</span><span class="lab">Tickets sold</span></span></div>`;
-  $("homeStats").classList.remove("hidden");
+  /* The stats pill stays hidden on the stage home: the rails carry the counts. */
   buildHomeRows(evs);
   $("homeEvents").querySelectorAll("[data-store]").forEach((b) =>
     b.addEventListener("click", () => goStore(b.dataset.store)));
-  buildHomeDeck(evs);
+  { const sp = document.querySelector("#homeScreen .search-pill"); if (sp) sp.classList.remove("hidden"); }
+  $("homeEvents").classList.remove("hidden");
+  renderHomeStage(evs);
+  renderHomeRails(evs);
   const si = $("homeSearch");
   if (si) { si.value = ""; si.oninput = () => filterHomeEvents(si.value.trim().toLowerCase()); }
 }
@@ -1724,7 +1840,8 @@ function filterHomeEvents(q) {
     });
     resetStubRail(homeRail, false);
   }
-  buildHomeDeck(vis);
+  renderHomeStage(vis);
+  renderHomeRails(vis);
 }
 
 /* ---------------- Find your night (premium finder pattern): four chips
@@ -1764,7 +1881,11 @@ function finderMatches(e, f) {
 function finderCount(f) { return homeEventsList.filter((e) => finderMatches(e, f)).length; }
 function renderHomeFinder() {
   const box = $("homeFinder"); if (!box) return;
-  box.innerHTML = FINDER_CHIPS.map((c) =>
+  const shown = FINDER_CHIPS.filter((c) => homeFinderFilter === c.key || finderCount(c.key) > 0);
+  const lab = document.querySelector("#homeScreen .finder-label");
+  if (lab) lab.classList.toggle("hidden", !shown.length);
+  box.classList.toggle("hidden", !shown.length);
+  box.innerHTML = shown.map((c) =>
     `<button type="button" class="finder-chip${homeFinderFilter === c.key ? " on" : ""}" data-finder="${c.key}">${esc(c.label)} <span class="finder-count">${finderCount(c.key)}</span></button>`).join("");
   box.querySelectorAll("[data-finder]").forEach((b) =>
     b.addEventListener("click", () => applyHomeFinder(homeFinderFilter === b.getAttribute("data-finder") ? null : b.getAttribute("data-finder"))));
