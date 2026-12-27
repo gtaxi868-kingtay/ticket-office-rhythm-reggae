@@ -1722,3 +1722,70 @@ html[data-skin="showstopper"]:not([data-theme="night"]) body::before {
   .ev-row { transition: none; }
   #shopDone:not(.hidden), #shopDone:not(.hidden)::before { animation: none; }
 }
+
+/* ===================== Stage home (27 Dec 2026) =====================
+   Streaming-app home pattern: slim bar, one full-width stage, chip bar,
+   poster rails. Colours come from the active skin's tokens. Motion: in
+   280 ms, out 150 ms, opacity and transform only; none when reduced. */
+#homeScreen .home-wrap { padding-top: 0; }
+.gp-top { display: flex; align-items: center; height: 52px; margin: 0 0 6px; padding-right: 56px; }
+.gp-top-brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; letter-spacing: 0.01em; color: var(--text); }
+.gp-top-brand img { height: 22px; width: auto; display: block; }
+
+.gp-stage { position: relative; margin: 0 -16px 18px; min-height: 540px; overflow: hidden; border-radius: 0 0 28px 28px; background: #000; }
+.gp-stage.is-loading .gp-skel { height: 540px; background: linear-gradient(100deg, rgba(255,255,255,0.03) 30%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 70%) 0 0 / 300% 100%; animation: gpSkel 1.4s linear infinite; }
+@keyframes gpSkel { to { background-position: -150% 0; } }
+.gp-slide { position: absolute; inset: 0; opacity: 0; transform: scale(1.015); transition: opacity 150ms ease-out, transform 150ms ease-out; pointer-events: none; }
+.gp-slide.on { opacity: 1; transform: none; transition: opacity 280ms cubic-bezier(.23,1,.32,1), transform 280ms cubic-bezier(.23,1,.32,1); pointer-events: auto; }
+.gp-slide-art, .gp-poster-art { position: absolute; inset: 0; overflow: hidden; display: block; background: #0d0908; }
+.gp-art-blur { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(28px) saturate(1.2) brightness(0.55); }
+.gp-art-img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
+.gp-slide-art .gp-art-img { height: 310px; margin-top: 18px; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.55)); }
+.gp-art-none { display: flex; align-items: center; justify-content: center; background: radial-gradient(120% 80% at 50% 20%, #2a1712, #0d0908 70%); }
+.gp-art-none img { width: 46%; max-width: 200px; opacity: 0.9; }
+.gp-slide-fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 52%, rgba(0,0,0,0.78) 64%, #000 92%); }
+.gp-slide-copy { position: absolute; left: 22px; right: 22px; bottom: 42px; color: #fff; }
+.gp-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #FF8A5C; }
+.gp-title { margin: 0 0 6px; font-size: 32px; line-height: 1.05; font-weight: 800; letter-spacing: -0.01em; color: #fff; text-wrap: balance; }
+.gp-meta { margin: 0 0 14px; font-size: 14px; color: rgba(255,255,255,0.78); }
+.gp-actions { display: flex; align-items: center; gap: 14px; }
+.gp-cta { width: auto; min-width: 150px; padding: 13px 22px; border-radius: 999px; margin: 0; }
+.gp-cta:active { transform: scale(0.97); }
+.gp-price { font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.9); }
+.gp-dots { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 7px; }
+.gp-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,0.35); transition: width 220ms cubic-bezier(.23,1,.32,1), background 220ms ease; }
+.gp-dot.on { width: 22px; background: #fff; }
+
+.gp-stage.is-quiet, .gp-stage.is-nomatch { min-height: 0; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--violet) 22%, transparent), transparent 65%); }
+.gp-quiet { padding: 26px 22px 30px; text-align: center; }
+.gp-quiet-mark { width: min(86vw, 340px); height: auto; display: block; margin: 0 auto 10px; }
+.gp-quiet-title { margin: 6px 0 8px; font-size: 26px; font-weight: 800; color: var(--text); }
+.gp-quiet-copy { margin: 0 auto; max-width: 30ch; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.gp-nomatch { padding: 34px 22px; text-align: center; }
+
+#homeScreen .finder-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; }
+#homeScreen .finder-chips::-webkit-scrollbar { display: none; }
+#homeScreen .finder-chip { flex: 0 0 auto; }
+
+.gp-rails { margin: 10px 0 8px; }
+.gp-rail { margin: 0 0 22px; }
+.gp-rail-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; }
+.gp-rail-head h3 { margin: 0; font-size: 19px; font-weight: 800; color: var(--text); }
+.gp-rail-count { font-size: 13px; font-weight: 700; color: var(--muted); }
+.gp-rail-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; }
+.gp-rail-track::-webkit-scrollbar { display: none; }
+.gp-poster { flex: 0 0 148px; scroll-snap-align: start; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 0; border: 0; background: none; text-align: left; color: var(--text); cursor: pointer; }
+.gp-poster .gp-poster-art { position: relative; inset: auto; width: 148px; height: 210px; border-radius: 16px; margin-bottom: 6px; box-shadow: 0 10px 22px rgba(0,0,0,0.35); transition: transform 160ms ease-out; }
+.gp-poster:active .gp-poster-art { transform: scale(0.97); }
+.gp-poster-date { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 4px 6px; border-radius: 10px; background: rgba(0,0,0,0.62); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; line-height: 1.1; }
+.gp-poster-date b { font-size: 17px; letter-spacing: 0; }
+.gp-poster-name { font-size: 14px; font-weight: 800; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gp-poster-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-slide, .gp-slide.on, .gp-dot, .gp-poster .gp-poster-art { transition: none; }
+  .gp-stage.is-loading .gp-skel { animation: none; }
+}
+#homeScreen.login-wrap { padding-top: var(--safe-top); }
+#homeScreen .home-menu-btn { top: 4px; }
+.gp-poster-when { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--violet); }
