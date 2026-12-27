@@ -435,7 +435,7 @@ function openTicket(event, ticket) {
     ${poster}
     <div class="perforation"></div>
     <div class="ticket-stub">
-      <img class="ticket-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560" decoding="async">
+      <img class="ticket-mark" src="assets/g-pass-stub.svg" alt="G Pass" width="660" height="340" decoding="async">
       <div style="font-weight:800;font-size:18px">${esc(event.name)}</div>
       <div class="muted">${esc([fmtDate(event.event_date), event.start_time, event.venue].filter(Boolean).join(" • "))}</div>
       <div style="margin-top:10px">Buyer: <strong>${esc(ticket.buyer_name || "—")}</strong></div>
@@ -538,7 +538,7 @@ async function downloadTicketImage() {
       const finish = (v) => { if (!done) { done = true; resolve(v); } };
       im.onload = () => finish(im); im.onerror = () => finish(null);
       setTimeout(() => finish(null), 1500);
-      im.src = "assets/g-pass-mark.png";
+      im.src = "assets/g-pass-stub.svg";
     });
   } catch (e) { markImg = null; }
   /* +48 after the mark: the 38px event name rises ~34px above its
@@ -1671,10 +1671,7 @@ function homeArtHTML(e, cls) {
 }
 function quietStageHTML() {
   return `<div class="gp-quiet">
-      <picture>
-        <source srcset="assets/g-pass-ticket-floating-header-680.webp 680w, assets/g-pass-ticket-floating-header.webp 1000w" sizes="(max-width: 395px) 86vw, 340px" type="image/webp">
-        <img class="gp-quiet-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514" decoding="async" fetchpriority="high">
-      </picture>
+      <img class="gp-quiet-mark gp-quiet-stub" src="assets/g-pass-stub.svg" alt="G Pass" width="660" height="340" decoding="async" fetchpriority="high">
       <h1 class="gp-quiet-title">The stage is quiet tonight</h1>
       <p class="gp-quiet-copy">Shows appear here the moment an organiser opens sales. Check back soon, or open your own ticket store below.</p>
     </div>`;

@@ -1836,7 +1836,10 @@ html[data-skin="showstopper"]:not([data-theme="night"]) body::before {
 #homeScreen:not(.hidden) ~ .theme-fab, body:has(#homeScreen:not(.hidden)) .theme-fab { bottom: calc(84px + var(--safe-bottom)); }
 #homeScreen.hidden .gp-tabs { display: none; }
 #homeScreen .gp-stage .gp-cta, html[data-skin] #homeScreen .gp-stage .gp-cta { background: #fff; background-image: none; color: #111; box-shadow: none; border: 0; }
-/* Top-bar mark is the locked Direction 1 ticket itself (trimmed, not redrawn). */
+/* 27 Dec: Taylor retired the glossy Direction 1 art; the flat coral stub is the mark everywhere. */
 .gp-top-brand { gap: 8px; }
-.gp-top-brand img { width: 64px; height: 32px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45)); }
+.gp-top-brand img { width: 48px; height: 25px; object-fit: contain; }
 .gp-top-brand span { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.gp-quiet-stub { width: min(72vw, 280px); height: auto; margin: 8px auto 18px; display: block; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.45)); }
+.ticket-mark, .login-mark { object-fit: contain; }
+.gp-stage .gp-quiet { padding-top: 72px; }
