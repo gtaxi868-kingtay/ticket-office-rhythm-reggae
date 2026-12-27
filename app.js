@@ -1638,6 +1638,20 @@ function buildHomeRows(evs) {
     }));
 }
 
+/* The shelf guard (27 Dec 2026): a buyer surface lists an event only if it
+   can honestly be sold today. Past-dated events (by the Trinidad calendar
+   day) and events with no venue or start time never sit on the current
+   shelf, whatever the record says. (Prices are the organiser's call: a
+   TT$0 ticket can be a real free entry, so price alone never hides one.) The record is still corrected at source; this guard makes sure a
+   stale or half-made record can never take an order meanwhile. */
+function trinidadToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Port_of_Spain" }).format(new Date());
+}
+function sellableEvent(e) {
+  if (!e || !e.event_date || String(e.event_date).slice(0, 10) < trinidadToday()) return false;
+  return !!String(e.venue || "").trim() && !!String(e.start_time || "").trim();
+}
+
 async function openHome() {
   $("loginScreen").classList.add("hidden");
   $("app").classList.add("hidden");
@@ -1650,7 +1664,7 @@ async function openHome() {
   let r;
   try { r = await rpc("public_events", {}); }
   catch (e) { railMessage(homeRail, $("homeEvents"), "<p class='error'>" + esc(e.message) + "</p>"); return; }
-  const evs = (r && r.events) || [];
+  const evs = ((r && r.events) || []).filter(sellableEvent);
   homeEventsList = evs;
   homeFinderFilter = null;
   homeSearchQuery = "";
@@ -2577,7 +2591,8 @@ async function openShop() {
   }
   applySkin(shopData.theme || "showstopper");
   $("shopBiz").textContent = shopData.business_name;
-  const evs = shopData.events || [];
+  shopData.events = (shopData.events || []).filter(sellableEvent);
+  const evs = shopData.events;
   if (evs.length) buildStubRail(shopRail, $("shopEvents"), evs.map((e, i) => eventStubHTML(e, {
     idx: i,
     cls: "rail-card",
