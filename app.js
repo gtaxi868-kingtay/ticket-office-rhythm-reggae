@@ -435,7 +435,7 @@ function openTicket(event, ticket) {
     ${poster}
     <div class="perforation"></div>
     <div class="ticket-stub">
-      <img class="ticket-mark" src="assets/g-pass-mark.png" alt="G Pass" width="660" height="560" decoding="async">
+      <img class="ticket-mark" src="assets/g-pass-stub.svg" alt="G Pass" width="660" height="340" decoding="async">
       <div style="font-weight:800;font-size:18px">${esc(event.name)}</div>
       <div class="muted">${esc([fmtDate(event.event_date), event.start_time, event.venue].filter(Boolean).join(" • "))}</div>
       <div style="margin-top:10px">Buyer: <strong>${esc(ticket.buyer_name || "—")}</strong></div>
@@ -538,7 +538,7 @@ async function downloadTicketImage() {
       const finish = (v) => { if (!done) { done = true; resolve(v); } };
       im.onload = () => finish(im); im.onerror = () => finish(null);
       setTimeout(() => finish(null), 1500);
-      im.src = "assets/g-pass-mark.png";
+      im.src = "assets/g-pass-stub.svg";
     });
   } catch (e) { markImg = null; }
   /* +48 after the mark: the 38px event name rises ~34px above its
@@ -1669,12 +1669,83 @@ function homeArtHTML(e, cls) {
   if (!f) return `<span class="${cls} gp-art-none" aria-hidden="true"><img src="assets/g-pass-stub.svg" alt="" decoding="async"></span>`;
   return `<span class="${cls}"><span class="gp-art-blur" style="background-image:url('${esc(f)}')"></span><img class="gp-art-img" src="${esc(f)}" alt="Flyer for ${esc(e.name)}" decoding="async" loading="lazy"></span>`;
 }
+/* Interactive G Pass ticket (27 Dec 2026). The flat coral ticket Taylor picked,
+   drawn inline so it can move: it tilts toward the finger or pointer, a soft
+   light slides across with the tilt, and a tap tears the stub a little along
+   the perforation and lets it settle back. Reduced motion: drawn still. */
+const GP_TICKET_PATH = "M28,20 H454 A16,16 0 0 0 486,20 H632 Q644,20 644,32 V308 Q644,320 632,320 H486 A16,16 0 0 0 454,320 H28 Q16,320 16,308 V32 Q16,20 28,20 Z";
+const GP_G_PATH = "M60,0 H270 Q330,0 330,60 V258 Q330,318 270,318 H60 Q0,318 0,258 V60 Q0,0 60,0 Z M101,236 L106,100 L307,102 L309,126 L303,131 L169,128 L170,205 L219,205 L223,220 L220,236 L170,235 L169,241 Z";
+function gpTicketSVG(uid) {
+  const id = (n) => n + "-" + uid;
+  let dots = "";
+  for (let y = 40; y <= 300; y += 13) dots += `<circle cx="470" cy="${y}" r="2.4"/>`;
+  return `<svg class="gp-tix-svg" viewBox="0 0 660 340" role="img" aria-label="G Pass ticket">
+    <defs>
+      <linearGradient id="${id("c")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7E61"/><stop offset=".55" stop-color="#F05537"/><stop offset="1" stop-color="#C83A21"/></linearGradient>
+      <linearGradient id="${id("l")}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <clipPath id="${id("t")}"><path d="${GP_TICKET_PATH}"/></clipPath>
+      <clipPath id="${id("b")}"><rect x="0" y="0" width="470" height="340"/></clipPath>
+      <clipPath id="${id("s")}"><rect x="470" y="0" width="190" height="340"/></clipPath>
+      <clipPath id="${id("g")}"><path d="${GP_G_PATH}" clip-rule="evenodd"/></clipPath>
+      <pattern id="${id("h")}" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V22M11 0V22" stroke="#9BB0CF" stroke-width="1.3" opacity=".5"/></pattern>
+      <pattern id="${id("h2")}" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V22M11 0V22" stroke="#9BB0CF" stroke-width="1.3" opacity=".5"/></pattern>
+    </defs>
+    <g class="gp-tix-body" clip-path="url(#${id("b")})">
+      <path d="${GP_TICKET_PATH}" fill="url(#${id("c")})"/>
+      <path d="${GP_TICKET_PATH}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" transform="translate(330 170) scale(.965 .935) translate(-330 -170)"/>
+      <g transform="translate(122 56) scale(.72)">
+        <path d="${GP_G_PATH}" fill="#14142E" fill-rule="evenodd"/>
+        <rect x="170" y="128" width="160" height="60" fill="#22234A"/>
+        <g clip-path="url(#${id("g")})"><rect width="330" height="318" fill="url(#${id("h")})"/><rect width="330" height="318" fill="url(#${id("h2")})"/></g>
+        <path d="${GP_G_PATH}" fill="none" stroke="#9BB0CF" stroke-opacity=".75" stroke-width="2.4" fill-rule="evenodd"/>
+      </g>
+    </g>
+    <g class="gp-tix-stub" clip-path="url(#${id("s")})">
+      <path d="${GP_TICKET_PATH}" fill="url(#${id("c")})"/>
+      <path d="${GP_TICKET_PATH}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" transform="translate(330 170) scale(.965 .935) translate(-330 -170)"/>
+      <text x="557" y="170" fill="#fff" fill-opacity=".94" font-family="inherit" font-size="25" font-weight="800" letter-spacing="7" text-anchor="middle" transform="rotate(90 557 170)">G PASS</text>
+    </g>
+    <g fill="#fff" fill-opacity=".6">${dots}</g>
+    <g clip-path="url(#${id("t")})"><rect class="gp-tix-light" x="-260" y="0" width="260" height="340" fill="url(#${id("l")})"/></g>
+  </svg>`;
+}
+let gpTicketUid = 0;
+function gpTicketHTML(cls) {
+  return `<button type="button" class="gp-tix ${cls || ""}" aria-label="G Pass">${gpTicketSVG(++gpTicketUid)}</button>`;
+}
+function wireGpTicket(root) {
+  (root || document).querySelectorAll(".gp-tix:not([data-wired])").forEach((el) => {
+    el.setAttribute("data-wired", "1");
+    if (reducedMotion()) return;
+    const svg = el.querySelector(".gp-tix-svg");
+    let raf = 0;
+    const tilt = (cx, cy) => {
+      const r = el.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, ((cx - r.left) / r.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((cy - r.top) / r.height) * 2 - 1));
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        el.classList.add("is-live");
+        svg.style.transform = `rotateY(${(nx * 10).toFixed(2)}deg) rotateX(${(-ny * 8).toFixed(2)}deg)`;
+        el.style.setProperty("--gp-light", (((nx + 1) / 2) * 920).toFixed(0) + "px");
+      });
+    };
+    const rest = () => { cancelAnimationFrame(raf); el.classList.remove("is-live"); svg.style.transform = ""; el.style.setProperty("--gp-light", "0px"); };
+    el.addEventListener("pointermove", (e) => tilt(e.clientX, e.clientY));
+    el.addEventListener("pointerdown", (e) => tilt(e.clientX, e.clientY));
+    el.addEventListener("pointerleave", rest);
+    el.addEventListener("pointercancel", rest);
+    el.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") rest(); });
+    el.addEventListener("click", () => {
+      el.classList.remove("is-torn"); void el.offsetWidth; el.classList.add("is-torn");
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* best-effort */ }
+      setTimeout(() => el.classList.remove("is-torn"), 620);
+    });
+  });
+}
 function quietStageHTML() {
   return `<div class="gp-quiet">
-      <picture>
-        <source srcset="assets/g-pass-ticket-floating-header-680.webp 680w, assets/g-pass-ticket-floating-header.webp 1000w" sizes="(max-width: 395px) 86vw, 340px" type="image/webp">
-        <img class="gp-quiet-mark" src="assets/g-pass-ticket-floating-header.png" alt="G Pass" width="1000" height="514" decoding="async" fetchpriority="high">
-      </picture>
+      ${gpTicketHTML("gp-quiet-tix")}
       <h1 class="gp-quiet-title">The stage is quiet tonight</h1>
       <p class="gp-quiet-copy">Shows appear here the moment an organiser opens sales. Check back soon, or open your own ticket store below.</p>
     </div>`;
@@ -1695,7 +1766,7 @@ function renderHomeStage(evs) {
   const box = $("homeStage"); if (!box) return;
   clearInterval(stageTimer);
   stageIndex = 0;
-  if (!homeEventsList.length) { box.className = "gp-stage is-quiet"; box.innerHTML = quietStageHTML(); return; }
+  if (!homeEventsList.length) { box.className = "gp-stage is-quiet"; box.innerHTML = quietStageHTML(); wireGpTicket(box); return; }
   if (!evs.length) {
     box.className = "gp-stage is-nomatch";
     box.innerHTML = `<div class="gp-nomatch"><p class="gp-quiet-title">Nothing matches that</p><p class="gp-quiet-copy">Try another search or clear the filter.</p></div>`;
@@ -1710,7 +1781,7 @@ function renderHomeStage(evs) {
         ${homeArtHTML(e, "gp-slide-art")}
         <span class="gp-slide-fade" aria-hidden="true"></span>
         <div class="gp-slide-copy">
-          <p class="gp-kicker">${i === 0 ? "Next up" : "Coming up"}${e.business_name ? " · " + esc(e.business_name) : ""}</p>
+          <p class="gp-label">${esc(e.business_name || "G Pass")}</p>
           <h2 class="gp-title">${esc(e.name)}</h2>
           ${meta ? `<p class="gp-meta">${esc(meta)}</p>` : ""}
           <div class="gp-actions">
@@ -1744,16 +1815,14 @@ function renderHomeRails(evs) {
     { title: "Free entry", list: evs.filter((e) => Number(e.from_price) === 0) }
   ].filter((g) => g.list.length);
   box.innerHTML = groups.map((g) => `<section class="gp-rail" aria-label="${esc(g.title)}">
-      <div class="gp-rail-head"><h3>${esc(g.title)}</h3><span class="gp-rail-count">${g.list.length}</span></div>
+      <div class="gp-rail-head"><h3>${esc(g.title)}</h3><span class="gp-rail-count">${g.list.length}</span><span class="gp-rail-chev" aria-hidden="true">›</span></div>
       <div class="gp-rail-track">${g.list.map((e) => {
         const dt = e.event_date ? new Date(e.event_date + "T12:00:00") : null;
         const when = dt ? dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
-        const sub = [e.venue, homePriceText(e)].filter(Boolean).join(" · ");
         return `<button type="button" class="gp-poster" data-go-store="${esc(e.slug)}" aria-label="Get tickets for ${esc(e.name)}">
             ${homeArtHTML(e, "gp-poster-art")}
-            ${when ? `<span class="gp-poster-when">${esc(when)}</span>` : ""}
             <span class="gp-poster-name">${esc(e.name)}</span>
-            ${sub ? `<span class="gp-poster-sub">${esc(sub)}</span>` : ""}
+            <span class="gp-poster-sub">${esc([when, homePriceText(e)].filter(Boolean).join(" · "))}</span>
           </button>`;
       }).join("")}</div>
     </section>`).join("");
@@ -2565,9 +2634,11 @@ function homeSearchSheetFlip(fromRect) {
     sheet.style.opacity = "1";
   });
 }
-function openHomeSearch() {
+let homeSearchOrigin = null;
+function openHomeSearch(origin) {
   if (searchPanelOpen) return;
-  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  homeSearchOrigin = origin || null;
+  const panel = $("homeSearchPanel"), pill = homeSearchOrigin || document.querySelector(".search-pill");
   if (!panel || !pill) return;
   searchPanelOpen = true;
   const pillRect = pill.getBoundingClientRect();
@@ -2586,7 +2657,7 @@ function closeHomeSearch() {
   if (!searchPanelOpen) return;
   searchPanelOpen = false;
   clearInterval(searchHintTimer);
-  const panel = $("homeSearchPanel"), pill = document.querySelector(".search-pill");
+  const panel = $("homeSearchPanel"), pill = homeSearchOrigin || document.querySelector(".search-pill");
   const sheet = document.querySelector(".search-panel-sheet");
   if (!panel || !sheet) return;
   panel.setAttribute("aria-hidden", "true");
@@ -2610,6 +2681,15 @@ function wireHomeSearch() {
   const pill = document.querySelector(".search-pill");
   const si = $("homeSearch"), pi = $("homeSearchPanelInput");
   if (pill) pill.addEventListener("click", () => openHomeSearch());
+  const sb = $("gpSearchBtn");
+  if (sb) sb.addEventListener("click", () => openHomeSearch(sb));
+  document.querySelectorAll("[data-gp-tab]").forEach((t) => t.addEventListener("click", () => {
+    const go = t.getAttribute("data-gp-tab");
+    if (go === "search") return openHomeSearch(t);
+    document.querySelectorAll("[data-gp-tab]").forEach((x) => { const on = x === t; x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+    if (go === "top") window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+    if (go === "host") { const h = document.querySelector(".host-card"); if (h) h.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); }
+  }));
   if (si) si.addEventListener("focus", () => openHomeSearch());
   if (pi) pi.addEventListener("input", () => {
     const q = pi.value;

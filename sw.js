@@ -11,7 +11,7 @@
 // that first use is instant even on slow venue Wi-Fi. The 724KB header PNG fallback, the 512/apple
 // install icons and the mark/stub SVGs are runtime-cached on first use
 // instead of taxing every install.
-const CACHE = "g-pass-v49";
+const CACHE = "g-pass-v53";
 const SHELL = [
   "./",
   "./index.html",
@@ -19,10 +19,7 @@ const SHELL = [
   "./app.js",
   "./config.js",
   "./manifest.webmanifest",
-  "./assets/g-pass-ticket-floating-header-680.webp",
-  "./assets/g-pass-ticket-floating-header.webp",
-  "./assets/g-pass-mark-504.webp",
-  "./assets/g-pass-mark.png",
+  "./assets/g-pass-stub.svg",
   "./assets/g-pass-icon.svg",
   "./icons/icon-192.png",
   "./vendor/qrcode.min.js",

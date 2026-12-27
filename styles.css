@@ -1789,3 +1789,72 @@ html[data-skin="showstopper"]:not([data-theme="night"]) body::before {
 #homeScreen.login-wrap { padding-top: var(--safe-top); }
 #homeScreen .home-menu-btn { top: 4px; }
 .gp-poster-when { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--violet); }
+
+/* ===== Google TV pattern (27 Dec 2026, Taylor: "this is how I want the site
+   to look and behave"). The art runs edge to edge under a floating top bar;
+   provider label, big title, short description, white pill, dots on the
+   right; quiet rail headers with a chevron; a three-tab bar at the bottom.
+   The flyer itself is still shown whole: the full-bleed field behind it is a
+   blur of the same flyer, and the words sit on that field, not on the flyer. */
+#homeScreen .home-wrap { padding-bottom: calc(84px + var(--safe-bottom)); }
+#homeScreen .search-pill { display: none !important; }
+.gp-top { position: absolute; top: 0; left: 0; right: 0; z-index: 4; height: 56px; margin: 0; padding: 0 60px 0 2px; justify-content: space-between; }
+.gp-top-brand { color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,0.45); }
+.gp-top-search { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgba(0,0,0,0.28); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.gp-top-search:active { transform: scale(0.96); }
+#homeScreen .home-menu-btn { top: 8px; }
+
+.gp-stage { margin: 0 -16px 20px; min-height: 640px; border-radius: 0; }
+.gp-stage.is-loading .gp-skel { height: 640px; }
+.gp-art-blur { inset: -40px; filter: blur(22px) saturate(1.35) brightness(0.62); }
+.gp-slide-art .gp-art-img { height: 330px; margin-top: 70px; filter: drop-shadow(0 22px 34px rgba(0,0,0,0.6)); }
+.gp-slide-fade { background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 56%, rgba(0,0,0,0.82) 70%, #000 94%); }
+.gp-slide-copy { bottom: 30px; right: 22px; }
+.gp-label { margin: 0 0 4px; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: #fff; }
+.gp-title { font-size: 34px; font-weight: 500; letter-spacing: -0.015em; margin-bottom: 8px; }
+.gp-meta { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,0.82); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 16px; }
+.gp-actions { padding-right: 96px; }
+.gp-cta.btn.primary { min-width: 0; padding: 11px 20px; background: #fff; color: #111; box-shadow: none; font-weight: 700; }
+.gp-price { color: rgba(255,255,255,0.78); font-weight: 600; }
+.gp-dots { left: auto; right: 22px; bottom: 44px; justify-content: flex-end; gap: 6px; }
+.gp-dot { width: 6px; height: 6px; background: rgba(255,255,255,0.4); }
+.gp-dot.on { width: 6px; background: #fff; }
+
+.gp-rail-head { align-items: center; }
+.gp-rail-head h3 { font-size: 18px; font-weight: 500; }
+.gp-rail-count { display: none; }
+.gp-rail-chev { margin-left: auto; font-size: 26px; line-height: 1; color: var(--text); opacity: 0.8; }
+.gp-poster { flex-basis: 124px; }
+.gp-poster .gp-poster-art { width: 124px; height: 178px; border-radius: 10px; }
+.gp-poster-name { font-size: 13px; font-weight: 500; }
+.gp-poster-sub { max-width: 124px; }
+
+.gp-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; padding: 8px 12px calc(8px + var(--safe-bottom)); background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--border); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.gp-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.gp-tab.on { color: var(--text); }
+.gp-tab:active { transform: scale(0.96); }
+#homeScreen:not(.hidden) ~ .theme-fab, body:has(#homeScreen:not(.hidden)) .theme-fab { bottom: calc(84px + var(--safe-bottom)); }
+#homeScreen.hidden .gp-tabs { display: none; }
+#homeScreen .gp-stage .gp-cta, html[data-skin] #homeScreen .gp-stage .gp-cta { background: #fff; background-image: none; color: #111; box-shadow: none; border: 0; }
+/* 27 Dec: Taylor retired the glossy Direction 1 art; the flat coral stub is the mark everywhere. */
+.gp-top-brand { gap: 8px; }
+.gp-top-brand img { width: 48px; height: 25px; object-fit: contain; }
+.gp-top-brand span { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.gp-quiet-stub { width: min(72vw, 280px); height: auto; margin: 8px auto 18px; display: block; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.45)); }
+.ticket-mark, .login-mark { object-fit: contain; }
+.gp-stage .gp-quiet { padding-top: 72px; }
+
+/* Interactive ticket (27 Dec). Tilt follows the finger; the light slides with
+   it; a tap tears the stub along the perforation and it settles back.
+   In 260 ms with a strong ease-out, out 150 ms. Still under reduced motion. */
+.gp-tix { display: block; margin: 8px auto 18px; padding: 0; border: 0; background: none; width: min(78vw, 300px); perspective: 900px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-y; --gp-light: 0px; }
+.gp-tix-svg { display: block; width: 100%; height: auto; overflow: visible; transform-style: preserve-3d; transition: transform 150ms ease-out; filter: drop-shadow(0 16px 26px rgba(0,0,0,0.42)); }
+.gp-tix.is-live .gp-tix-svg { transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+.gp-tix-light { transform: translateX(var(--gp-light)); transition: transform 150ms ease-out; opacity: 0; }
+.gp-tix.is-live .gp-tix-light { opacity: 1; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease-out; }
+.gp-tix-stub { transform-box: view-box; transform-origin: 470px 320px; }
+.gp-tix.is-torn .gp-tix-stub { animation: gp-tear 600ms cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes gp-tear { 0% { transform: none; } 30% { transform: translate(10px, 4px) rotate(7deg); } 100% { transform: none; } }
+.gp-tix:active .gp-tix-svg { scale: 0.98; }
+.gp-tix:focus-visible { outline: 2px solid var(--text); outline-offset: 6px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .gp-tix-svg, .gp-tix-light { transition: none; } .gp-tix.is-torn .gp-tix-stub { animation: none; } }
