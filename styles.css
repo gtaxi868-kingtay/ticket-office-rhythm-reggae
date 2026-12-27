@@ -1847,12 +1847,12 @@ html[data-skin="showstopper"]:not([data-theme="night"]) body::before {
 /* Interactive ticket (27 Dec). Tilt follows the finger; the light slides with
    it; a tap tears the stub along the perforation and it settles back.
    In 260 ms with a strong ease-out, out 150 ms. Still under reduced motion. */
-.gp-tix { display: block; margin: 8px auto 18px; padding: 0; border: 0; background: none; width: min(78vw, 300px); perspective: 900px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-y; --gp-light: 0px; }
-.gp-tix-svg { display: block; width: 100%; height: auto; overflow: visible; transform-style: preserve-3d; transition: transform 150ms ease-out; filter: drop-shadow(0 16px 26px rgba(0,0,0,0.42)); }
+.gp-tix { display: block; margin: 8px auto 18px; padding: 0; border: 0; background: none; width: min(84vw, 340px); perspective: 900px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-y; --gp-light: 0px; }
+.gp-tix-svg { display: block; width: 100%; height: auto; overflow: visible; transform-style: preserve-3d; transition: transform 150ms ease-out; filter: drop-shadow(0 18px 28px rgba(0,0,0,0.45)); }
 .gp-tix.is-live .gp-tix-svg { transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
 .gp-tix-light { transform: translateX(var(--gp-light)); transition: transform 150ms ease-out; opacity: 0; }
 .gp-tix.is-live .gp-tix-light { opacity: 1; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease-out; }
-.gp-tix-stub { transform-box: view-box; transform-origin: 470px 320px; }
+.gp-tix-stub { transform-box: view-box; transform-origin: 1325px 690px; }
 .gp-tix.is-torn .gp-tix-stub { animation: gp-tear 600ms cubic-bezier(0.23, 1, 0.32, 1); }
 @keyframes gp-tear { 0% { transform: none; } 30% { transform: translate(10px, 4px) rotate(7deg); } 100% { transform: none; } }
 .gp-tix:active .gp-tix-svg { scale: 0.98; }
