@@ -1669,44 +1669,28 @@ function homeArtHTML(e, cls) {
   if (!f) return `<span class="${cls} gp-art-none" aria-hidden="true"><img src="assets/g-pass-stub.svg" alt="" decoding="async"></span>`;
   return `<span class="${cls}"><span class="gp-art-blur" style="background-image:url('${esc(f)}')"></span><img class="gp-art-img" src="${esc(f)}" alt="Flyer for ${esc(e.name)}" decoding="async" loading="lazy"></span>`;
 }
-/* Interactive G Pass ticket (27 Dec 2026). The flat coral ticket Taylor picked,
-   drawn inline so it can move: it tilts toward the finger or pointer, a soft
-   light slides across with the tilt, and a tap tears the stub a little along
-   the perforation and lets it settle back. Reduced motion: drawn still. */
-const GP_TICKET_PATH = "M28,20 H454 A16,16 0 0 0 486,20 H632 Q644,20 644,32 V308 Q644,320 632,320 H486 A16,16 0 0 0 454,320 H28 Q16,320 16,308 V32 Q16,20 28,20 Z";
-const GP_G_PATH = "M60,0 H270 Q330,0 330,60 V258 Q330,318 270,318 H60 Q0,318 0,258 V60 Q0,0 60,0 Z M101,236 L106,100 L307,102 L309,126 L303,131 L169,128 L170,205 L219,205 L223,220 L220,236 L170,235 L169,241 Z";
+/* Interactive G Pass ticket (27 Dec 2026). Taylor's glossy ticket art
+   (assets/g-pass-ticket.webp), cut in two along its own perforation so it
+   can move: it tilts toward the finger or pointer, a soft light slides
+   across with the tilt, and a tap tears the stub a little and lets it
+   settle back. Reduced motion: drawn still. The cut line runs through the
+   dashed perforation, (1191,0) to (1358,901) in the art's own pixels. */
+const GP_TICKET_ART = "assets/g-pass-ticket.webp";
+const GP_CUT_BODY = "0,0 1191,0 1358,901 0,901";
+const GP_CUT_STUB = "1191,0 1746,0 1746,901 1358,901";
 function gpTicketSVG(uid) {
   const id = (n) => n + "-" + uid;
-  let dots = "";
-  for (let y = 40; y <= 300; y += 13) dots += `<circle cx="470" cy="${y}" r="2.4"/>`;
-  return `<svg class="gp-tix-svg" viewBox="0 0 660 340" role="img" aria-label="G Pass ticket">
+  const art = `<image href="${GP_TICKET_ART}" x="0" y="0" width="1746" height="901" preserveAspectRatio="none"/>`;
+  return `<svg class="gp-tix-svg" viewBox="0 0 1746 901" role="img" aria-label="G Pass ticket">
     <defs>
-      <linearGradient id="${id("c")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7E61"/><stop offset=".55" stop-color="#F05537"/><stop offset="1" stop-color="#C83A21"/></linearGradient>
-      <linearGradient id="${id("l")}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <clipPath id="${id("t")}"><path d="${GP_TICKET_PATH}"/></clipPath>
-      <clipPath id="${id("b")}"><rect x="0" y="0" width="470" height="340"/></clipPath>
-      <clipPath id="${id("s")}"><rect x="470" y="0" width="190" height="340"/></clipPath>
-      <clipPath id="${id("g")}"><path d="${GP_G_PATH}" clip-rule="evenodd"/></clipPath>
-      <pattern id="${id("h")}" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V22M11 0V22" stroke="#9BB0CF" stroke-width="1.3" opacity=".5"/></pattern>
-      <pattern id="${id("h2")}" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V22M11 0V22" stroke="#9BB0CF" stroke-width="1.3" opacity=".5"/></pattern>
+      <linearGradient id="${id("l")}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <clipPath id="${id("b")}"><polygon points="${GP_CUT_BODY}"/></clipPath>
+      <clipPath id="${id("s")}"><polygon points="${GP_CUT_STUB}"/></clipPath>
+      <mask id="${id("m")}" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="1746" height="901">${art}</mask>
     </defs>
-    <g class="gp-tix-body" clip-path="url(#${id("b")})">
-      <path d="${GP_TICKET_PATH}" fill="url(#${id("c")})"/>
-      <path d="${GP_TICKET_PATH}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" transform="translate(330 170) scale(.965 .935) translate(-330 -170)"/>
-      <g transform="translate(122 56) scale(.72)">
-        <path d="${GP_G_PATH}" fill="#14142E" fill-rule="evenodd"/>
-        <rect x="170" y="128" width="160" height="60" fill="#22234A"/>
-        <g clip-path="url(#${id("g")})"><rect width="330" height="318" fill="url(#${id("h")})"/><rect width="330" height="318" fill="url(#${id("h2")})"/></g>
-        <path d="${GP_G_PATH}" fill="none" stroke="#9BB0CF" stroke-opacity=".75" stroke-width="2.4" fill-rule="evenodd"/>
-      </g>
-    </g>
-    <g class="gp-tix-stub" clip-path="url(#${id("s")})">
-      <path d="${GP_TICKET_PATH}" fill="url(#${id("c")})"/>
-      <path d="${GP_TICKET_PATH}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2" transform="translate(330 170) scale(.965 .935) translate(-330 -170)"/>
-      <text x="557" y="170" fill="#fff" fill-opacity=".94" font-family="inherit" font-size="25" font-weight="800" letter-spacing="7" text-anchor="middle" transform="rotate(90 557 170)">G PASS</text>
-    </g>
-    <g fill="#fff" fill-opacity=".6">${dots}</g>
-    <g clip-path="url(#${id("t")})"><rect class="gp-tix-light" x="-260" y="0" width="260" height="340" fill="url(#${id("l")})"/></g>
+    <g class="gp-tix-body" clip-path="url(#${id("b")})">${art}</g>
+    <g class="gp-tix-stub" clip-path="url(#${id("s")})">${art}</g>
+    <g mask="url(#${id("m")})"><rect class="gp-tix-light" x="-700" y="0" width="700" height="901" fill="url(#${id("l")})"/></g>
   </svg>`;
 }
 let gpTicketUid = 0;
@@ -1727,7 +1711,7 @@ function wireGpTicket(root) {
       raf = requestAnimationFrame(() => {
         el.classList.add("is-live");
         svg.style.transform = `rotateY(${(nx * 10).toFixed(2)}deg) rotateX(${(-ny * 8).toFixed(2)}deg)`;
-        el.style.setProperty("--gp-light", (((nx + 1) / 2) * 920).toFixed(0) + "px");
+        el.style.setProperty("--gp-light", (((nx + 1) / 2) * 2440).toFixed(0) + "px");
       });
     };
     const rest = () => { cancelAnimationFrame(raf); el.classList.remove("is-live"); svg.style.transform = ""; el.style.setProperty("--gp-light", "0px"); };
